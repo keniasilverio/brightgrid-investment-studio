@@ -1,0 +1,301 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Play, Save, Download, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatusBadge } from "@/components/StatusBadge";
+import { assumptionGroups, runStatus, solarAssumptionsSchema, type SolarAssumptions, type ValuationResponse } from "@/lib/solar-schema";
+import { exportExcel, runValuation } from "@/lib/engine.functions";
+import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
+import { usePrefs } from "@/lib/prefs";
+
+const projectQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["project", id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("projects").select("*").eq("id", id).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+const runsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["runs", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("valuation_runs")
+        .select("id, status, error, outputs, assumptions_version, engine_version, created_at")
+        .eq("project_id", id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+export const Route = createFileRoute("/_authenticated/projects/$id")({
+  head: () => ({ meta: [{ title: "Project — CFO AI" }, { name: "description", content: "Solar project assumptions and valuation." }] }),
+  loader: async ({ context, params }) => {
+    await Promise.all([context.queryClient.ensureQueryData(projectQuery(params.id)), context.queryClient.ensureQueryData(runsQuery(params.id))]);
+  },
+  component: ProjectPage,
+});
+
+function ProjectPage() {
+  const { id } = Route.useParams();
+  const { t } = usePrefs();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { data: project } = useSuspenseQuery(projectQuery(id));
+  const { data: runs } = useSuspenseQuery(runsQuery(id));
+  const [form, setForm] = useState<Record<string, unknown>>(project.assumptions as Record<string, unknown>);
+  const [dirty, setDirty] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [selectedRun, setSelectedRun] = useState<string | null>(null);
+  const run = useServerFn(runValuation);
+  const exp = useServerFn(exportExcel);
+
+  useEffect(() => { setForm(project.assumptions as Record<string, unknown>); setDirty(false); }, [project.assumptions_version]);
+
+  const latest = runs[0];
+  const shown = runs.find((r) => r.id === selectedRun) ?? runs.find((r) => r.status === "valid");
+  const status = running ? "running" : runStatus(latest, project.assumptions_version);
+  const parsed = solarAssumptionsSchema.safeParse(form);
+  const issues = parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
+
+  async function save() {
+    if (!parsed.success) return toast.error("Fix invalid inputs before saving.");
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("projects").update({ assumptions: parsed.data, location: parsed.data.location }).eq("id", id);
+    if (error) return toast.error(error.message);
+    await supabase.from("audit_log").insert({ owner_id: u.user!.id, project_id: id, action: "assumptions_updated", details: {} });
+    await qc.invalidateQueries({ queryKey: ["project", id] });
+    toast.success("Assumptions saved (new version).");
+  }
+
+  async function doRun() {
+    if (dirty) await save();
+    setRunning(true);
+    try {
+      const r = await run({ data: { projectId: id } });
+      if (r.ok) { toast.success("Valuation completed by engine."); setSelectedRun(r.runId); }
+      else toast.error(r.error);
+    } catch (e) {
+      toast.error("Valuation request failed.");
+    } finally {
+      setRunning(false);
+      qc.invalidateQueries({ queryKey: ["runs", id] });
+    }
+  }
+
+  async function doExport() {
+    if (!shown) return;
+    const r = await exp({ data: { runId: shown.id } });
+    if (!r.ok) return toast.error(r.error);
+    const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `${project.name.replace(/\W+/g, "_")}_valuation.xlsx`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function remove() {
+    if (!confirm("Delete this project and all its runs?")) return;
+    await supabase.from("projects").delete().eq("id", id);
+    await qc.invalidateQueries({ queryKey: ["projects"] });
+    navigate({ to: "/projects" });
+  }
+
+  const set = (k: string, v: unknown) => { setForm((f) => ({ ...f, [k]: v })); setDirty(true); };
+  const out = shown?.status === "valid" ? (shown.outputs as ValuationResponse) : null;
+
+  return (
+    <div className="p-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">{project.name}</h1>
+          <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
+            <span>Inputs v{project.assumptions_version}{dirty && " · unsaved changes"}</span>
+            <StatusBadge status={status} />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={save} disabled={!dirty}><Save className="mr-1 h-4 w-4" />{t("Save assumptions")}</Button>
+          <Button onClick={doRun} disabled={running || !parsed.success}><Play className="mr-1 h-4 w-4" />{t("Run valuation")}</Button>
+          <Button variant="ghost" size="icon" onClick={remove} aria-label="Delete project"><Trash2 className="h-4 w-4" /></Button>
+        </div>
+      </div>
+      {latest?.status === "error" && !running && (
+        <div className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          <strong>Last run failed:</strong> {latest.error}
+        </div>
+      )}
+
+      <Tabs defaultValue="results" className="mt-6">
+        <TabsList>
+          <TabsTrigger value="results">{t("Results")}</TabsTrigger>
+          <TabsTrigger value="assumptions">{t("Assumptions")}</TabsTrigger>
+          <TabsTrigger value="history">{t("Run history")}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="assumptions" className="mt-4 grid gap-6 lg:grid-cols-2">
+          {assumptionGroups.map((g) => (
+            <section key={g.title} className="rounded-lg border bg-card">
+              <h2 className="border-b px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h2>
+              <table className="w-full text-sm">
+                <tbody>
+                  {g.fields.map((f) => (
+                    <tr key={f.key} className="border-b last:border-0">
+                      <td className="px-4 py-1.5">{f.label}{issues[f.key] && <div className="text-xs text-destructive">{issues[f.key]}</div>}</td>
+                      <td className="w-20 text-xs text-muted-foreground">{f.unit}</td>
+                      <td className="w-56 px-3 py-1.5">
+                        {f.kind === "bool" ? (
+                          <Switch checked={Boolean(form[f.key])} onCheckedChange={(v) => set(f.key, v)} />
+                        ) : f.kind === "select" ? (
+                          <select className="h-8 w-full rounded-md border bg-background px-2 text-sm" value={String(form[f.key] ?? "")} onChange={(e) => set(f.key, e.target.value)}>
+                            {f.options!.map((o) => <option key={o} value={o}>{o}</option>)}
+                          </select>
+                        ) : (
+                          <Input
+                            className="num h-8 text-right"
+                            value={String(form[f.key] ?? "")}
+                            onChange={(e) => set(f.key, f.kind === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value)}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
+          <p className="text-xs text-muted-foreground lg:col-span-2">
+            EEG rules (incl. negative-price provisions) are passed to the engine as a versioned regime identifier; they are not hardcoded in this app.
+          </p>
+        </TabsContent>
+
+        <TabsContent value="results" className="mt-4">
+          {!out ? (
+            <div className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">
+              No valid engine results yet. Results appear only after the financial engine returns a valid valuation.
+            </div>
+          ) : (
+            <Results out={out} stale={shown!.assumptions_version !== project.assumptions_version} runAt={shown!.created_at} engine={shown!.engine_version} onExport={doExport} />
+          )}
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-4">
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <table className="w-full text-sm">
+              <thead className="bg-muted text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-2">Run at</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Inputs v.</th><th className="px-4 py-2">Engine</th><th className="px-4 py-2 text-right">Project IRR</th><th className="px-4 py-2 text-right">NPV</th><th /></tr></thead>
+              <tbody>
+                {runs.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No runs yet.</td></tr>}
+                {runs.map((r) => {
+                  const o = r.status === "valid" ? (r.outputs as ValuationResponse) : null;
+                  return (
+                    <tr key={r.id} className="border-t">
+                      <td className="px-4 py-2">{new Date(r.created_at).toLocaleString()}</td>
+                      <td className="px-4 py-2"><StatusBadge status={runStatus(r, project.assumptions_version)} /></td>
+                      <td className="num px-4 py-2">{r.assumptions_version}</td>
+                      <td className="px-4 py-2 text-muted-foreground">{r.engine_version ?? "—"}</td>
+                      <td className="num px-4 py-2 text-right">{o ? fmtPct(o.kpis.project_irr) : "—"}</td>
+                      <td className="num px-4 py-2 text-right">{o ? fmtEur(o.kpis.npv) : "—"}</td>
+                      <td className="px-4 py-2 text-right">{o && <Button size="sm" variant="ghost" onClick={() => setSelectedRun(r.id)}>Open</Button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function Results({ out, stale, runAt, engine, onExport }: { out: ValuationResponse; stale: boolean; runAt: string; engine: string | null; onExport: () => void }) {
+  const { t } = usePrefs();
+  const k = out.kpis;
+  const kpis = [
+    { label: "Project IRR", value: fmtPct(k.project_irr) },
+    { label: "NPV", value: fmtEur(k.npv) },
+    { label: "LCOE", value: k.lcoe_eur_mwh == null ? "—" : `${fmtNum(k.lcoe_eur_mwh, 1)} €/MWh` },
+    { label: "Payback", value: k.payback_years == null ? "—" : `${fmtNum(k.payback_years, 1)} yrs` },
+    { label: "Total CAPEX", value: fmtEur(k.total_capex) },
+  ];
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>Engine run {new Date(runAt).toLocaleString()} · engine {engine ?? "n/a"} {stale && <strong className="text-warning-foreground bg-warning/30 ml-2 rounded px-1.5 py-0.5">Inputs changed since this run</strong>}</span>
+        <Button size="sm" variant="outline" onClick={onExport}><Download className="mr-1 h-4 w-4" />{t("Export Excel")}</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-5">
+        {kpis.map((x) => (
+          <div key={x.label} className="bg-card p-4">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">{x.label}</div>
+            <div className="num mt-1 text-xl font-semibold">{x.value}</div>
+          </div>
+        ))}
+      </div>
+      {out.warnings && out.warnings.length > 0 && (
+        <ul className="rounded-md border border-warning bg-warning/10 px-4 py-3 text-sm">{out.warnings.map((w) => <li key={w}>⚠ {w}</li>)}</ul>
+      )}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-lg border bg-card p-4">
+          <h3 className="mb-3 text-sm font-semibold">Annual cash flows (€)</h3>
+          <ResponsiveContainer width="100%" height={280}>
+            <ComposedChart data={out.annual}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="year" fontSize={11} stroke="var(--muted-foreground)" />
+              <YAxis fontSize={11} stroke="var(--muted-foreground)" tickFormatter={(v) => `${(v / 1e6).toFixed(1)}m`} />
+              <Tooltip formatter={(v: number) => fmtEur(v)} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)" }} />
+              <Legend />
+              <Bar dataKey="revenue" name="Revenue" fill="var(--chart-1)" />
+              <Bar dataKey="opex" name="OPEX" fill="var(--chart-3)" />
+              <Line dataKey="free_cash_flow" name="Free cash flow" stroke="var(--chart-2)" strokeWidth={2} dot={false} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <h3 className="mb-3 text-sm font-semibold">Production (MWh)</h3>
+          <ResponsiveContainer width="100%" height={280}>
+            <ComposedChart data={out.annual}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="year" fontSize={11} stroke="var(--muted-foreground)" />
+              <YAxis fontSize={11} stroke="var(--muted-foreground)" />
+              <Tooltip formatter={(v: number) => fmtNum(v)} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)" }} />
+              <Line dataKey="production_mwh" name="Production" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+      <div className="overflow-x-auto rounded-lg border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-right text-xs uppercase text-muted-foreground">
+            <tr><th className="px-3 py-2 text-left">Year</th><th className="px-3 py-2">Production MWh</th><th className="px-3 py-2">Revenue</th><th className="px-3 py-2">OPEX</th><th className="px-3 py-2">EBITDA</th><th className="px-3 py-2">Tax</th><th className="px-3 py-2">Free cash flow</th></tr>
+          </thead>
+          <tbody className="num">
+            {out.annual.map((r) => (
+              <tr key={r.year} className="border-t text-right">
+                <td className="px-3 py-1.5 text-left">{r.year}</td>
+                <td className="px-3 py-1.5">{fmtNum(r.production_mwh)}</td>
+                <td className="px-3 py-1.5">{fmtEur(r.revenue)}</td>
+                <td className="px-3 py-1.5">{fmtEur(r.opex)}</td>
+                <td className="px-3 py-1.5">{fmtEur(r.ebitda)}</td>
+                <td className="px-3 py-1.5">{fmtEur(r.tax)}</td>
+                <td className={"px-3 py-1.5 " + (r.free_cash_flow < 0 ? "text-destructive" : "")}>{fmtEur(r.free_cash_flow)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
