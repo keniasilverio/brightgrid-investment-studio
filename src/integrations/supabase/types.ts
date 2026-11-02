@@ -14,7 +14,162 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_log: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json
+          id: string
+          owner_id: string
+          project_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json
+          id?: string
+          owner_id?: string
+          project_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          owner_id?: string
+          project_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          owner_id: string
+          project_id: string | null
+          role: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          project_id?: string | null
+          role: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          project_id?: string | null
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          assumptions: Json
+          assumptions_version: number
+          country: string
+          created_at: string
+          id: string
+          location: string | null
+          name: string
+          owner_id: string
+          technology: string
+          updated_at: string
+        }
+        Insert: {
+          assumptions?: Json
+          assumptions_version?: number
+          country?: string
+          created_at?: string
+          id?: string
+          location?: string | null
+          name: string
+          owner_id?: string
+          technology?: string
+          updated_at?: string
+        }
+        Update: {
+          assumptions?: Json
+          assumptions_version?: number
+          country?: string
+          created_at?: string
+          id?: string
+          location?: string | null
+          name?: string
+          owner_id?: string
+          technology?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      valuation_runs: {
+        Row: {
+          assumptions_version: number
+          created_at: string
+          engine_version: string | null
+          error: string | null
+          id: string
+          inputs: Json
+          outputs: Json | null
+          owner_id: string
+          project_id: string
+          status: string
+        }
+        Insert: {
+          assumptions_version: number
+          created_at?: string
+          engine_version?: string | null
+          error?: string | null
+          id?: string
+          inputs: Json
+          outputs?: Json | null
+          owner_id?: string
+          project_id: string
+          status?: string
+        }
+        Update: {
+          assumptions_version?: number
+          created_at?: string
+          engine_version?: string | null
+          error?: string | null
+          id?: string
+          inputs?: Json
+          outputs?: Json | null
+          owner_id?: string
+          project_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "valuation_runs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
