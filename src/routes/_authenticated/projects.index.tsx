@@ -41,7 +41,7 @@ function Projects() {
       .insert({ name: name || "Example Solarpark Brandenburg (fictional)", owner_id: u.user!.id, assumptions: sampleAssumptions, location: sampleAssumptions.location })
       .select("id")
       .single();
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     await supabase.from("audit_log").insert({ owner_id: u.user!.id, project_id: p.id, action: "project_created", details: {} });
     navigate({ to: "/projects/$id", params: { id: p.id } });
   }

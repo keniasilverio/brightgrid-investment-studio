@@ -71,10 +71,10 @@ function ProjectPage() {
   const issues = parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
 
   async function save() {
-    if (!parsed.success) return toast.error("Fix invalid inputs before saving.");
+    if (!parsed.success) { toast.error("Fix invalid inputs before saving."); return; }
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("projects").update({ assumptions: parsed.data, location: parsed.data.location }).eq("id", id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     await supabase.from("audit_log").insert({ owner_id: u.user!.id, project_id: id, action: "assumptions_updated", details: {} });
     await qc.invalidateQueries({ queryKey: ["project", id] });
     toast.success("Assumptions saved (new version).");
@@ -98,7 +98,7 @@ function ProjectPage() {
   async function doExport() {
     if (!shown) return;
     const r = await exp({ data: { runId: shown.id } });
-    if (!r.ok) return toast.error(r.error);
+    if (!r.ok) { toast.error(r.error); return; }
     const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     const a = document.createElement("a");
