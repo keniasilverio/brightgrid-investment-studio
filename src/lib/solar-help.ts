@@ -49,7 +49,7 @@ export const fieldHelp: Record<string, { meaning: string; effect: string; suppor
 export const resultHelp: Record<string, string> = {
   "Project IRR": "The annualized return that makes the project's NPV equal to zero. Current calculation is before debt and tax.",
   NPV: "Present value of forecast operating cash flows minus the initial investment, discounted at the selected discount rate.",
-  LCOE: "Levelized cost of electricity. Not calculated by the current engine; shown only in the fictional demonstration.",
-  Payback: "Years required to recover the initial investment. Not calculated by the current engine; shown only in the fictional demonstration.",
+  LCOE: "Discounted lifetime CAPEX and operating costs divided by discounted lifetime electricity production (€/MWh). Calculated by Python; excludes financing, taxes and decommissioning.",
+  Payback: "Simple payback: years until cumulative undiscounted operating cash flow recovers initial CAPEX, including the fractional recovery year. Displays a dash if not recovered during the project lifetime.",
   "Total CAPEX": "Initial investment: installed capacity × CAPEX per kWp.",
 };
