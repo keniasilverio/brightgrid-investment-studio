@@ -15,6 +15,7 @@ import { assumptionGroups, runStatus, solarAssumptionsSchema, type SolarAssumpti
 import { exportExcel, runValuation, downloadSolarTemplate, importSolarTemplate } from "@/lib/engine.functions";
 import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
 import { demoValuation } from "@/lib/demo-valuation";
+import { fieldHelp, groupHelp, resultHelp, solarModuleGuide } from "@/lib/solar-help";
 import { usePrefs } from "@/lib/prefs";
 
 const projectQuery = (id: string) =>
@@ -197,7 +198,15 @@ function ProjectPage() {
         </div>
       )}
 
-      <p className="mt-4 rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Start with the standard Excel input template, complete its Value column, and import it here. Review the assumptions, save, and run the Python valuation. Export the results as a formula-linked Excel workbook to audit calculations. Phase 1 excludes EEG negative-price rules, taxes, debt and BESS.</p>
+      <section className="mt-5 rounded-xl border bg-card p-5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">What this module does</p>
+        <h2 className="mt-1 text-xl font-semibold">{solarModuleGuide.title}</h2>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{solarModuleGuide.summary}</p>
+        <ol className="mt-4 grid gap-3 md:grid-cols-3">{solarModuleGuide.steps.map((step, i) => (
+          <li key={step} className="rounded-lg border bg-muted/30 p-3 text-sm"><span className="mb-1 block text-xs font-semibold text-primary">Step {i + 1}</span>{step}</li>
+        ))}</ol>
+        <p className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">{solarModuleGuide.scope}</p>
+      </section>
       <Tabs defaultValue="results" className="mt-6">
         <TabsList>
           <TabsTrigger value="results">{t("Results")}</TabsTrigger>
@@ -208,12 +217,12 @@ function ProjectPage() {
         <TabsContent value="assumptions" className="mt-4 grid gap-6 lg:grid-cols-2">
           {assumptionGroups.map((g) => (
             <section key={g.title} className="rounded-lg border bg-card">
-              <h2 className="border-b px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h2>
+              <div className="border-b px-4 py-3"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{groupHelp[g.title]}</p></div>
               <table className="w-full text-sm">
                 <tbody>
                   {g.fields.map((f) => (
                     <tr key={f.key} className="border-b last:border-0">
-                      <td className="px-4 py-1.5">{f.label}{issues[f.key] && <div className="text-xs text-destructive">{issues[f.key]}</div>}</td>
+                      <td className="px-4 py-2 align-top"><span className="font-medium">{f.label}</span>{fieldHelp[f.key] && <><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fieldHelp[f.key].meaning}</p><p className="mt-1 text-xs leading-relaxed"><span className="font-medium">Calculation impact:</span> {fieldHelp[f.key].effect}</p>{!fieldHelp[f.key].supported && <span className="mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">Not yet calculated</span>}</>}{issues[f.key] && <div className="text-xs text-destructive">{issues[f.key]}</div>}</td>
                       <td className="w-20 text-xs text-muted-foreground">{f.unit}</td>
                       <td className="w-56 px-3 py-1.5">
                         {f.kind === "bool" ? (
@@ -309,6 +318,7 @@ function Results({ out, stale, runAt, engine, onExport, demo = false }: { out: V
         {kpis.map((x) => (
           <div key={x.label} className="bg-card p-4">
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{x.label}</div>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{resultHelp[x.label]}</p>
             <div className="num mt-1 text-xl font-semibold">{x.value}</div>
           </div>
         ))}
