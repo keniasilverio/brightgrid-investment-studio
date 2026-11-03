@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { assumptionGroups, runStatus, solarAssumptionsSchema, type SolarAssumptions, type ValuationResponse } from "@/lib/solar-schema";
 import { exportExcel, runValuation, downloadSolarTemplate, importSolarTemplate } from "@/lib/engine.functions";
 import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
+import { demoValuation } from "@/lib/demo-valuation";
 import { usePrefs } from "@/lib/prefs";
 
 const projectQuery = (id: string) =>
@@ -59,6 +60,7 @@ function ProjectPage() {
   const [dirty, setDirty] = useState(false);
   const [running, setRunning] = useState(false);
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
+  const [showDemo, setShowDemo] = useState(true);
   const run = useServerFn(runValuation);
   const exp = useServerFn(exportExcel);
   const getTemplate = useServerFn(downloadSolarTemplate);
@@ -240,12 +242,21 @@ function ProjectPage() {
         </TabsContent>
 
         <TabsContent value="results" className="mt-4">
-          {!out ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+            <div><p className="text-sm font-semibold">Understanding the results</p><p className="text-xs text-muted-foreground">Explore an illustrative solar PV example before running your own model.</p></div>
+            <Button variant="outline" size="sm" onClick={() => setShowDemo(v => !v)}>{showDemo ? "Hide demo" : "Show demo"}</Button>
+          </div>
+          {!out && !showDemo ? (
             <div className="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">
               No valid engine results yet. Results appear only after the financial engine returns a valid valuation.
             </div>
-          ) : (
+          ) : out ? (
             <Results out={out} stale={shown!.assumptions_version !== project.assumptions_version} runAt={shown!.created_at} engine={shown!.engine_version} onExport={doExport} />
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"><strong>Demo Data — Illustrative Only.</strong> These figures are fictional examples, not Python engine calculations. They cannot be exported as an audited financial model. Import your Excel template and run a valuation to see actual calculated results.</div>
+              <Results out={demoValuation} stale={false} runAt="" engine="illustrative-demo-only" onExport={() => {}} demo />
+            </div>
           )}
         </TabsContent>
 
@@ -278,7 +289,7 @@ function ProjectPage() {
   );
 }
 
-function Results({ out, stale, runAt, engine, onExport }: { out: ValuationResponse; stale: boolean; runAt: string; engine: string | null; onExport: () => void }) {
+function Results({ out, stale, runAt, engine, onExport, demo = false }: { out: ValuationResponse; stale: boolean; runAt: string; engine: string | null; onExport: () => void; demo?: boolean }) {
   const { t } = usePrefs();
   const k = out.kpis;
   const kpis = [
@@ -291,8 +302,8 @@ function Results({ out, stale, runAt, engine, onExport }: { out: ValuationRespon
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>Engine run {new Date(runAt).toLocaleString()} · engine {engine ?? "n/a"} {stale && <strong className="text-warning-foreground bg-warning/30 ml-2 rounded px-1.5 py-0.5">Inputs changed since this run</strong>}</span>
-        <Button size="sm" variant="outline" onClick={onExport}><Download className="mr-1 h-4 w-4" />{t("Export Excel")}</Button>
+        <span>{demo ? "Fictional solar project · 10 MWp · Brandenburg · educational example" : `Engine run ${new Date(runAt).toLocaleString()} · engine ${engine ?? "n/a"}`} {stale && <strong className="text-warning-foreground bg-warning/30 ml-2 rounded px-1.5 py-0.5">Inputs changed since this run</strong>}</span>
+        {!demo && <Button size="sm" variant="outline" onClick={onExport}><Download className="mr-1 h-4 w-4" />{t("Export Excel")}</Button>}
       </div>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-5">
         {kpis.map((x) => (
