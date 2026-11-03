@@ -1,7 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { parseEngineResponse, solarAssumptionsSchema } from "./solar-schema";
+import { parseEngineResponse, solarAssumptionsSchema, type SolarAssumptions } from "./solar-schema";
+
+// Translate the UI schema into the Python engine's supported Phase 1 inputs.
+// Unsupported inputs remain visible in the UI but must not be represented as calculated.
+function engineInputs(a: SolarAssumptions) {
+  const price = a.revenue_model === "eeg_fit" ? a.fit_eur_mwh :
+    a.revenue_model === "ppa" ? a.ppa_eur_mwh : a.merchant_eur_mwh;
+  return {
+    capacity_kwp: a.capacity_kwp,
+    specific_yield_kwh_kwp: a.specific_yield_kwh_kwp,
+    price_eur_mwh: price,
+    capex_eur_kwp: a.capex_eur_per_kwp,
+    opex_eur_kwp_year: a.om_eur_per_kwp_yr + a.insurance_eur_per_kwp_yr +
+      (a.land_lease_eur_yr + a.other_opex_eur_yr) / a.capacity_kwp,
+    degradation: a.degradation_pct / 100,
+    discount_rate: a.discount_rate_pct / 100,
+    years: a.lifetime_years,
+  };
+}
+
 
 export const runValuation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -54,7 +73,7 @@ export const runValuation = createServerFn({ method: "POST" })
       const res = await fetch(`${base.replace(/\/$/, "")}/api/solar/valuation`, {
         method: "POST",
         headers: { "content-type": "application/json", "X-API-Key": key },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify(engineInputs(parsed.data)),
       });
       const text = await res.text();
       if (!res.ok) {
@@ -105,7 +124,7 @@ export const exportExcel = createServerFn({ method: "POST" })
       const res = await fetch(`${base.replace(/\/$/, "")}${path}`, {
         method: "POST",
         headers: { "content-type": "application/json", "X-API-Key": key },
-        body: JSON.stringify(run.inputs),
+        body: JSON.stringify(engineInputs(solarAssumptionsSchema.parse(run.inputs))),
       });
       if (res.status === 404) return { ok: false as const, error: "Requires engine export endpoint (not available yet)." };
       if (!res.ok) return { ok: false as const, error: `Engine export failed (${res.status}).` };
