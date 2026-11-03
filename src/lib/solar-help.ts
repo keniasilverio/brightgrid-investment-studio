@@ -16,6 +16,7 @@ export const groupHelp: Record<string, string> = {
   "Production": "Estimate the plant's electricity output. Annual production starts from capacity × specific yield and decreases with degradation.",
   "CAPEX & OPEX": "Describe the initial investment and recurring operating expenses. These costs reduce project cash flow and investment returns.",
   "Revenue & EEG": "Choose the assumed electricity price. The current engine uses a constant price only; EEG eligibility, negative-price curtailment and PPA expiry are not modeled.",
+  "Debt financing": "Define how much CAPEX is funded by debt, the fixed interest rate and repayment tenor. Equity IRR reflects the remaining equity investment and annual debt service.",
   "Macro, tax & discounting": "Set the rate used to discount future cash flows. Taxes, inflation and price escalation are shown for future functionality but are not applied yet.",
 };
 export const fieldHelp: Record<string, { meaning: string; effect: string; supported: boolean }> = {
@@ -44,6 +45,9 @@ export const fieldHelp: Record<string, { meaning: string; effect: string; suppor
   corporate_tax_pct: { meaning: "Assumed corporate income tax rate.", effect: "Not applied yet: current cash flows and returns are pre-tax.", supported: false },
   trade_tax_pct: { meaning: "Assumed local trade tax rate.", effect: "Not applied yet: current cash flows and returns are pre-tax.", supported: false },
   depreciation_years: { meaning: "Number of years over which the asset is depreciated for accounting/tax purposes.", effect: "Not applied yet: depreciation and tax shields are excluded.", supported: false },
+  debt_fraction_pct: { meaning: "Share of initial CAPEX financed with debt.", effect: "Determines initial equity investment and principal to repay.", supported: true },
+  debt_interest_rate_pct: { meaning: "Annual fixed interest rate on outstanding debt.", effect: "Determines annual interest and debt service, reducing equity cash flow.", supported: true },
+  debt_tenor_years: { meaning: "Number of years over which the debt is repaid.", effect: "Determines annual annuity repayments; the model uses the shorter of debt tenor and project lifetime.", supported: true },
   discount_rate_pct: { meaning: "Required rate of return used to convert future cash flows into today's value.", effect: "Determines NPV. IRR is calculated from cash flows and does not depend on the selected discount rate.", supported: true },
 };
 export const resultHelp: Record<string, string> = {
@@ -51,5 +55,7 @@ export const resultHelp: Record<string, string> = {
   NPV: "Present value of forecast operating cash flows minus the initial investment, discounted at the selected discount rate.",
   LCOE: "Discounted lifetime CAPEX and operating costs divided by discounted lifetime electricity production (€/MWh). Calculated by Python; excludes financing, taxes and decommissioning.",
   Payback: "Simple payback: years until cumulative undiscounted operating cash flow recovers initial CAPEX, including the fractional recovery year. Displays a dash if not recovered during the project lifetime.",
+  "Discounted Payback": "Years required for discounted project operating cash flows to recover initial CAPEX. Uses the project discount rate and fractional-year interpolation; shows a dash if not recovered.",
+  "Equity IRR": "Return on the initial equity contribution after annual fixed-rate debt interest and principal repayments. Pre-tax; excludes fees, DSRA and refinancing.",
   "Total CAPEX": "Initial investment: installed capacity × CAPEX per kWp.",
 };
