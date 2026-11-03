@@ -307,6 +307,8 @@ function Results({ out, stale, runAt, engine, onExport, demo = false }: { out: V
     { label: "LCOE", value: k.lcoe_eur_mwh == null ? "—" : `${fmtNum(k.lcoe_eur_mwh, 1)} €/MWh` },
     { label: "Payback", value: k.payback_years == null ? "—" : `${fmtNum(k.payback_years, 1)} yrs` },
     { label: "Total CAPEX", value: fmtEur(k.total_capex) },
+    { label: "Discounted Payback", value: k.discounted_payback_years == null ? "Not recovered" : `${fmtNum(k.discounted_payback_years, 1)} yrs` },
+    { label: "Equity IRR", value: k.equity_irr == null ? "Not available" : fmtPct(k.equity_irr) },
   ];
   return (
     <div className="space-y-6">
@@ -314,7 +316,7 @@ function Results({ out, stale, runAt, engine, onExport, demo = false }: { out: V
         <span>{demo ? "Fictional solar project · 10 MWp · Brandenburg · educational example" : `Engine run ${new Date(runAt).toLocaleString()} · engine ${engine ?? "n/a"}`} {stale && <strong className="text-warning-foreground bg-warning/30 ml-2 rounded px-1.5 py-0.5">Inputs changed since this run</strong>}</span>
         {!demo && <Button size="sm" variant="outline" onClick={onExport}><Download className="mr-1 h-4 w-4" />{t("Export Excel")}</Button>}
       </div>
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-4">
         {kpis.map((x) => (
           <div key={x.label} className="bg-card p-4">
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{x.label}</div>
