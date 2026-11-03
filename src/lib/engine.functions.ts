@@ -18,6 +18,9 @@ function engineInputs(a: SolarAssumptions) {
     degradation: a.degradation_pct / 100,
     discount_rate: a.discount_rate_pct / 100,
     years: a.lifetime_years,
+    debt_fraction: a.debt_fraction_pct / 100,
+    debt_interest_rate: a.debt_interest_rate_pct / 100,
+    debt_tenor_years: a.debt_tenor_years,
   };
 }
 
