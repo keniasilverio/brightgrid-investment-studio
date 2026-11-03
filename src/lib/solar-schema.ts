@@ -28,6 +28,9 @@ export const solarAssumptionsSchema = z.object({
   trade_tax_pct: z.number().min(0).max(30),
   depreciation_years: z.number().int().min(1).max(40),
   discount_rate_pct: z.number().min(0).max(30),
+  debt_fraction_pct: z.number().min(0).max(99.9).default(0),
+  debt_interest_rate_pct: z.number().min(0).max(50).default(5),
+  debt_tenor_years: z.number().int().min(1).max(60).default(15),
 });
 export type SolarAssumptions = z.infer<typeof solarAssumptionsSchema>;
 
@@ -59,6 +62,9 @@ export const sampleAssumptions: SolarAssumptions = {
   trade_tax_pct: 14,
   depreciation_years: 20,
   discount_rate_pct: 6.5,
+  debt_fraction_pct: 65,
+  debt_interest_rate_pct: 5,
+  debt_tenor_years: 15,
 };
 
 export type FieldDef = {
@@ -110,6 +116,14 @@ export const assumptionGroups: { title: string; fields: FieldDef[] }[] = [
     ],
   },
   {
+    title: "Debt financing",
+    fields: [
+      { key: "debt_fraction_pct", label: "Debt financing share", unit: "% of CAPEX", kind: "number" },
+      { key: "debt_interest_rate_pct", label: "Fixed annual debt interest rate", unit: "%", kind: "number" },
+      { key: "debt_tenor_years", label: "Debt repayment tenor", unit: "years", kind: "number" },
+    ],
+  },
+  {
     title: "Macro, tax & discounting",
     fields: [
       { key: "inflation_pct", label: "Inflation", unit: "%", kind: "number" },
@@ -133,6 +147,8 @@ export const valuationResponseSchema = z.object({
     lcoe_eur_mwh: num.nullable().optional(),
     payback_years: num.nullable().optional(),
     total_capex: num.optional(),
+    equity_irr: num.nullable().optional(),
+    discounted_payback_years: num.nullable().optional(),
   }),
   annual: z
     .array(
@@ -167,6 +183,8 @@ export function parseEngineResponse(raw: unknown):
         total_capex: p.initial_capex_eur,
         lcoe_eur_mwh: p.lcoe_eur_mwh ?? null,
         payback_years: p.payback_years ?? null,
+        equity_irr: p.equity_irr ?? null,
+        discounted_payback_years: p.discounted_payback_years ?? null,
       },
       annual: rows.map((r) => {
         const x = r as Record<string, unknown>;
@@ -182,7 +200,7 @@ export function parseEngineResponse(raw: unknown):
       }),
       warnings: [
         "Phase 1: unlevered, pre-tax, fixed-price valuation. Tax is not modeled; the tax column shows zero for this simplified model.",
-        "EEG negative-price rules, COD, PPA term, inflation, price escalation and debt are not modeled by the current Python engine.",
+        "EEG negative-price rules, COD, PPA term, inflation, price escalation are not modeled by the current Python engine. Debt uses a simplified fixed-rate annuity schedule without taxes, fees or DSRA.",
         ...((Array.isArray(p.limitations) ? p.limitations : []).filter((v): v is string => typeof v === "string")),
       ],
     };
