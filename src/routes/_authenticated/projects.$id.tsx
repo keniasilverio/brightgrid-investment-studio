@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Play, Save, Download, Trash2 } from "lucide-react";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/StatusBadge";
 import { assumptionGroups, runStatus, solarAssumptionsSchema, type SolarAssumptions, type ValuationResponse } from "@/lib/solar-schema";
-import { exportExcel, runValuation } from "@/lib/engine.functions";
+import { exportExcel, runValuation, downloadSolarTemplate, importSolarTemplate } from "@/lib/engine.functions";
 import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
 import { usePrefs } from "@/lib/prefs";
 
@@ -61,6 +61,9 @@ function ProjectPage() {
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
   const run = useServerFn(runValuation);
   const exp = useServerFn(exportExcel);
+  const getTemplate = useServerFn(downloadSolarTemplate);
+  const importTemplate = useServerFn(importSolarTemplate);
+  const uploadRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { setForm(project.assumptions as Record<string, unknown>); setDirty(false); }, [project.assumptions_version]);
 
@@ -106,6 +109,57 @@ function ProjectPage() {
     URL.revokeObjectURL(url);
   }
 
+  function saveXlsx(base64: string, filename: string) {
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function downloadTemplate() {
+    try {
+      const response = await getTemplate();
+      if (!response.ok) { toast.error(response.error); return; }
+      saveXlsx(response.base64, "cfo_ai_solar_input_template.xlsx");
+    } catch { toast.error("Could not download the Excel input template."); }
+  }
+
+  async function uploadTemplate(file: File) {
+    if (!file.name.toLowerCase().endsWith(".xlsx") || file.size > 4 * 1024 * 1024) {
+      toast.error("Upload a .xlsx template under 4 MB.");
+      return;
+    }
+    try {
+      const buffer = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (const byte of buffer) binary += String.fromCharCode(byte);
+      const response = await importTemplate({ data: { base64: btoa(binary), filename: file.name } });
+      if (!response.ok) { toast.error(response.error); return; }
+      const a = response.inputs;
+      setForm(prev => ({
+        ...prev,
+        capacity_kwp: a.capacity_kwp,
+        specific_yield_kwh_kwp: a.specific_yield_kwh_kwp,
+        capex_eur_per_kwp: a.capex_eur_kwp,
+        degradation_pct: a.degradation * 100,
+        discount_rate_pct: a.discount_rate * 100,
+        lifetime_years: a.years,
+        revenue_model: "merchant",
+        merchant_eur_mwh: a.price_eur_mwh,
+        om_eur_per_kwp_yr: a.opex_eur_kwp_year,
+        insurance_eur_per_kwp_yr: 0,
+        land_lease_eur_yr: 0,
+        other_opex_eur_yr: 0,
+      }));
+      setDirty(true);
+      toast.success("Excel inputs imported. Review and save before running valuation.");
+      toast.warning("Only Phase 1 inputs were imported. Advanced assumptions remain outside the current Python model.");
+    } catch { toast.error("Excel import failed."); }
+  }
+
   async function remove() {
     if (!confirm("Delete this project and all its runs?")) return;
     await supabase.from("projects").delete().eq("id", id);
@@ -127,6 +181,9 @@ function ProjectPage() {
           </div>
         </div>
         <div className="flex gap-2">
+          <input ref={uploadRef} type="file" accept=".xlsx" className="hidden" aria-label="Import Excel input template" onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadTemplate(file); e.target.value = ""; }} />
+          <Button variant="outline" onClick={downloadTemplate}>Download input template</Button>
+          <Button variant="outline" onClick={() => uploadRef.current?.click()}>Import Excel</Button>
           <Button variant="outline" onClick={save} disabled={!dirty}><Save className="mr-1 h-4 w-4" />{t("Save assumptions")}</Button>
           <Button onClick={doRun} disabled={running || !parsed.success}><Play className="mr-1 h-4 w-4" />{t("Run valuation")}</Button>
           <Button variant="ghost" size="icon" onClick={remove} aria-label="Delete project"><Trash2 className="h-4 w-4" /></Button>
@@ -138,6 +195,7 @@ function ProjectPage() {
         </div>
       )}
 
+      <p className="mt-4 rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Start with the standard Excel input template, complete its Value column, and import it here. Review the assumptions, save, and run the Python valuation. Export the results as a formula-linked Excel workbook to audit calculations. Phase 1 excludes EEG negative-price rules, taxes, debt and BESS.</p>
       <Tabs defaultValue="results" className="mt-6">
         <TabsList>
           <TabsTrigger value="results">{t("Results")}</TabsTrigger>
