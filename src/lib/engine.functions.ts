@@ -141,3 +141,39 @@ export const exportExcel = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Could not reach the financial engine." };
     }
   });
+
+/** Fetch a standard, formula-auditable input template from the Python engine. */
+export const downloadSolarTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const base = process.env["ENGINE_BASE_URL"];
+    const key = process.env["ENGINE_API_KEY"];
+    if (!base || !key) return { ok: false as const, error: "Financial engine is not connected." };
+    const res = await fetch(`${base.replace(/\/$/, "")}/api/solar/template`, {
+      headers: { "X-API-Key": key },
+    });
+    if (!res.ok) return { ok: false as const, error: `Template download failed (${res.status}).` };
+    const buf = new Uint8Array(await res.arrayBuffer());
+    let bin = "";
+    for (const byte of buf) bin += String.fromCharCode(byte);
+    return { ok: true as const, base64: btoa(bin) };
+  });
+
+/** Import only the documented Phase 1 input template. No financial math runs here. */
+export const importSolarTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ base64: z.string().min(1).max(6_000_000), filename: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    const base = process.env["ENGINE_BASE_URL"];
+    const key = process.env["ENGINE_API_KEY"];
+    if (!base || !key) return { ok: false as const, error: "Financial engine is not connected." };
+    const bytes = Uint8Array.from(atob(data.base64), c => c.charCodeAt(0));
+    const body = new FormData();
+    body.append("file", new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), data.filename);
+    const res = await fetch(`${base.replace(/\/$/, "")}/api/solar/import`, {
+      method: "POST", headers: { "X-API-Key": key }, body,
+    });
+    if (!res.ok) return { ok: false as const, error: `Excel import failed (${res.status}). Check the template and inputs.` };
+    const json = await res.json() as { inputs: ReturnType<typeof engineInputs>; warnings: string[] };
+    return { ok: true as const, inputs: json.inputs, warnings: json.warnings };
+  });
