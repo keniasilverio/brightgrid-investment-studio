@@ -165,8 +165,8 @@ export function parseEngineResponse(raw: unknown):
         project_irr: p.project_irr,
         npv: p.npv_eur,
         total_capex: p.initial_capex_eur,
-        lcoe_eur_mwh: null,
-        payback_years: null,
+        lcoe_eur_mwh: p.lcoe_eur_mwh ?? null,
+        payback_years: p.payback_years ?? null,
       },
       annual: rows.map((r) => {
         const x = r as Record<string, unknown>;
