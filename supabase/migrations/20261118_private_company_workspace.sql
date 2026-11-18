@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.company_work_groups (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(company_id,name)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS company_work_groups_company_id_id_key ON public.company_work_groups(company_id,id);
 CREATE TABLE IF NOT EXISTS public.company_tasks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
@@ -39,7 +40,6 @@ CREATE TABLE IF NOT EXISTS public.company_tasks (
   FOREIGN KEY (company_id,group_id) REFERENCES public.company_work_groups(company_id,id)
 );
 -- Composite key needed for same-company group references.
-CREATE UNIQUE INDEX IF NOT EXISTS company_work_groups_company_id_id_key ON public.company_work_groups(company_id,id);
 CREATE INDEX IF NOT EXISTS company_tasks_company_group_idx ON public.company_tasks(company_id,group_id,status);
 ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.company_memberships ENABLE ROW LEVEL SECURITY;
