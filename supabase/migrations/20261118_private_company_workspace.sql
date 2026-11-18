@@ -57,11 +57,11 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
  WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid()))
 $$;
 CREATE OR REPLACE FUNCTION public.is_company_reviewer(target_company uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
  SELECT EXISTS (SELECT 1 FROM public.company_memberships m
  WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid())
  AND m.role IN ('admin','reviewer'))
-$;
+$$;
 CREATE OR REPLACE FUNCTION public.is_company_editor(target_company uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
  SELECT EXISTS (SELECT 1 FROM public.company_memberships m
