@@ -91,6 +91,15 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.review_status = 'approved' THEN RAISE EXCEPTION 'Cannot preapprove imported tasks'; END IF;
   ELSE
+    -- A substantive edit after approval invalidates the earlier sign-off.
+    IF OLD.review_status = 'approved' AND
+       (NEW.title, NEW.notes, NEW.owner_label, NEW.group_id, NEW.due_date)
+       IS DISTINCT FROM
+       (OLD.title, OLD.notes, OLD.owner_label, OLD.group_id, OLD.due_date) THEN
+      NEW.review_status := 'pending';
+      NEW.reviewer_id := NULL;
+      NEW.reviewed_at := NULL;
+    END IF;
     IF NEW.review_status = 'approved' AND OLD.review_status IS DISTINCT FROM 'approved' THEN
       IF NOT public.is_company_reviewer(NEW.company_id) THEN RAISE EXCEPTION 'Reviewer permission required'; END IF;
       NEW.reviewer_id := (SELECT auth.uid());
