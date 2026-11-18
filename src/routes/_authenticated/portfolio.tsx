@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, Plus, CheckCircle2, Clock3, AlertCircle, Workflow } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/portfolio")({
@@ -36,6 +36,8 @@ const statusStyle: Record<Stage["status"], string> = {
 
 function CompanyWorkspace() {
   const [companies, setCompanies] = useState<Company[]>(examples);
+  const [loaded, setLoaded] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
   const [companyId, setCompanyId] = useState("demo");
   const [portfolioId, setPortfolioId] = useState("pv1");
   const [companyName, setCompanyName] = useState("");
@@ -44,6 +46,51 @@ function CompanyWorkspace() {
   const [newOwner, setNewOwner] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [entityLabel, setEntityLabel] = useState("Portfolios");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("brightgrid-private-workmap-v1");
+      if (saved) {
+        const parsed = JSON.parse(saved) as Company[];
+        if (Array.isArray(parsed) && parsed.length && parsed.every(c => typeof c.name === "string" && Array.isArray(c.portfolios))) {
+          setCompanies(parsed);
+          setCompanyId(parsed[0].id);
+          setPortfolioId(parsed[0].portfolios[0]?.id ?? "");
+        }
+      }
+    } catch { /* Storage unavailable or invalid; retain fictional sample */ }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (loaded) {
+      try { localStorage.setItem("brightgrid-private-workmap-v1", JSON.stringify(companies)); }
+      catch { setImportMessage("Browser storage unavailable. Export a backup before leaving."); }
+    }
+  }, [companies, loaded]);
+  async function importWorkspace(file?: File) {
+    if (!file) return;
+    if (file.size > 2_000_000) { setImportMessage("File too large (maximum 2 MB)."); return; }
+    try {
+      const payload = JSON.parse(await file.text());
+      if (payload.format !== "brightgrid-workspace-v1" || !Array.isArray(payload.companies) ||
+          !payload.companies.length || payload.companies.some((c: Company) =>
+          typeof c.id !== "string" || typeof c.name !== "string" || !Array.isArray(c.portfolios) ||
+          c.portfolios.some(p => typeof p.id !== "string" || typeof p.name !== "string" || !Array.isArray(p.stages) ||
+          p.stages.some(st => typeof st.id !== "string" || typeof st.title !== "string" ||
+            typeof st.owner !== "string" || typeof st.notes !== "string" ||
+            !["Done","In progress","Blocked","To do","Data Review"].includes(st.status)))))
+        throw new Error("Invalid workspace file");
+      const incoming = payload.companies as Company[];
+      setCompanies(incoming); setCompanyId(incoming[0].id);
+      setPortfolioId(incoming[0].portfolios[0]?.id ?? "");
+      setImportMessage("Workspace imported locally. Your original source file remains unchanged.");
+    } catch { setImportMessage("Could not import. Select a valid BrightGrid workspace JSON file."); }
+  }
+  function exportWorkspace() {
+    const blob = new Blob([JSON.stringify({ format: "brightgrid-workspace-v1", companies }, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href=url; link.download="brightgrid-workspace-backup.json"; link.click();
+    URL.revokeObjectURL(url);
+  }
   const company = companies.find(c => c.id === companyId) ?? companies[0];
   const portfolio = company.portfolios.find(p => p.id === portfolioId) ?? company.portfolios[0];
   const allStages = company.portfolios.flatMap(p => p.stages);
@@ -82,7 +129,12 @@ function CompanyWorkspace() {
       </select>
     </div>
     <div className="rounded-lg border bg-card p-4"><h2 className="font-semibold">Data review & approval checklist</h2><p className="mt-1 text-sm text-muted-foreground">Before marking financial deliverables as Done, verify input source, units and dates, Excel formulas, debt schedule, reconciliation, and reviewer sign-off. The prototype does not automatically validate these checks or enforce approval.</p></div>
-    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><strong>Workspace prototype — browser session only.</strong> This example is fictional. Changes are not saved or shared with teammates. Company access controls, secure database storage and invitations must be implemented before using confidential company data.</div>
+    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><strong>Local workspace — not yet approved for confidential company data.</strong> Changes are saved only in this browser, not in your company account or shared database. Anyone with access to this browser profile may be able to read them. Do not import confidential company information until secure Supabase storage and access controls are deployed and verified.</div>
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+      <label className="cursor-pointer rounded-md border px-3 py-2 text-sm hover:bg-muted">Import workspace JSON<input type="file" accept=".json,application/json" className="sr-only" onChange={e => {void importWorkspace(e.target.files?.[0]);e.target.value="";}}/></label>
+      <button type="button" className="rounded-md border px-3 py-2 text-sm hover:bg-muted" onClick={exportWorkspace}>Export backup JSON</button>
+      {importMessage && <span role="status" className="text-xs text-muted-foreground">{importMessage}</span>}
+    </div>
     <div className="flex flex-wrap gap-2">
       <input className="rounded-md border bg-background px-3 py-2 text-sm" placeholder="New company name" value={companyName} onChange={e => setCompanyName(e.target.value)}/>
       <button className="flex items-center gap-1 rounded-md border px-3 py-2 text-sm hover:bg-muted" onClick={addCompany}><Plus className="h-4 w-4"/> Add company</button>
