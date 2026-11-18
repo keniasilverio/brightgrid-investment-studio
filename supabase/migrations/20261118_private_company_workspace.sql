@@ -1,0 +1,76 @@
+-- Private, invitation-only company workspace foundation.
+-- Apply in Supabase SQL editor after reviewing the bootstrap instructions.
+-- Existing personal project RLS is intentionally unchanged until migration.
+CREATE TABLE IF NOT EXISTS public.companies (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.company_memberships (
+  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('admin','editor','reviewer','viewer')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(company_id,user_id)
+);
+CREATE TABLE IF NOT EXISTS public.company_work_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  group_type text NOT NULL DEFAULT 'portfolio' CHECK (group_type IN ('portfolio','project','department','other')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(company_id,name)
+);
+CREATE TABLE IF NOT EXISTS public.company_tasks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  group_id uuid NOT NULL REFERENCES public.company_work_groups(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  status text NOT NULL DEFAULT 'todo' CHECK (status IN ('todo','in_progress','data_review','blocked','done')),
+  owner_id uuid REFERENCES auth.users(id),
+  notes text NOT NULL DEFAULT '',
+  review_status text NOT NULL DEFAULT 'not_submitted' CHECK (review_status IN ('not_submitted','pending','changes_requested','approved')),
+  reviewer_id uuid REFERENCES auth.users(id),
+  reviewed_at timestamptz,
+  due_date date,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (company_id,group_id) REFERENCES public.company_work_groups(company_id,id)
+);
+-- Composite key needed for same-company group references.
+CREATE UNIQUE INDEX IF NOT EXISTS company_work_groups_company_id_id_key ON public.company_work_groups(company_id,id);
+CREATE INDEX IF NOT EXISTS company_tasks_company_group_idx ON public.company_tasks(company_id,group_id,status);
+ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_memberships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_work_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_tasks ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.companies,public.company_memberships,public.company_work_groups,public.company_tasks FROM anon;
+GRANT SELECT ON public.companies,public.company_memberships TO authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.company_work_groups,public.company_tasks TO authenticated;
+-- SECURITY DEFINER only checks current user's membership. No client-side membership creation.
+CREATE OR REPLACE FUNCTION public.is_company_member(target_company uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+ SELECT EXISTS (SELECT 1 FROM public.company_memberships m
+ WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid()))
+$$;
+CREATE OR REPLACE FUNCTION public.is_company_editor(target_company uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+ SELECT EXISTS (SELECT 1 FROM public.company_memberships m
+ WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid())
+ AND m.role IN ('admin','editor'))
+$$;
+REVOKE ALL ON FUNCTION public.is_company_member(uuid),public.is_company_editor(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_company_member(uuid),public.is_company_editor(uuid) TO authenticated;
+CREATE POLICY "company visible to members" ON public.companies FOR SELECT TO authenticated USING (public.is_company_member(id));
+CREATE POLICY "membership visible to company members" ON public.company_memberships FOR SELECT TO authenticated USING (public.is_company_member(company_id));
+CREATE POLICY "work groups read by members" ON public.company_work_groups FOR SELECT TO authenticated USING (public.is_company_member(company_id));
+CREATE POLICY "work groups write by editors" ON public.company_work_groups FOR INSERT TO authenticated WITH CHECK (public.is_company_editor(company_id));
+CREATE POLICY "work groups update by editors" ON public.company_work_groups FOR UPDATE TO authenticated USING (public.is_company_editor(company_id)) WITH CHECK (public.is_company_editor(company_id));
+CREATE POLICY "work groups delete by editors" ON public.company_work_groups FOR DELETE TO authenticated USING (public.is_company_editor(company_id));
+CREATE POLICY "tasks read by members" ON public.company_tasks FOR SELECT TO authenticated USING (public.is_company_member(company_id));
+CREATE POLICY "tasks insert by editors" ON public.company_tasks FOR INSERT TO authenticated WITH CHECK (public.is_company_editor(company_id));
+CREATE POLICY "tasks update by editors" ON public.company_tasks FOR UPDATE TO authenticated USING (public.is_company_editor(company_id)) WITH CHECK (public.is_company_editor(company_id));
+CREATE POLICY "tasks delete by editors" ON public.company_tasks FOR DELETE TO authenticated USING (public.is_company_editor(company_id));
+-- No INSERT/UPDATE/DELETE grant for memberships or companies to browser clients.
+-- Provision the first company and its admin via trusted SQL/service-role operation only.
