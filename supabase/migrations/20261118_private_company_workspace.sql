@@ -90,7 +90,16 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.review_status = 'approved' THEN RAISE EXCEPTION 'Cannot preapprove imported tasks'; END IF;
+    NEW.reviewer_id := NULL;
+    NEW.reviewed_at := NULL;
   ELSE
+    IF (NEW.reviewer_id, NEW.reviewed_at) IS DISTINCT FROM (OLD.reviewer_id, OLD.reviewed_at) THEN
+      RAISE EXCEPTION 'Review metadata cannot be assigned directly';
+    END IF;
+    IF NEW.review_notes IS DISTINCT FROM OLD.review_notes
+       AND NOT public.is_company_reviewer(NEW.company_id) THEN
+      RAISE EXCEPTION 'Only a reviewer can change review notes';
+    END IF;
     -- A substantive edit after approval invalidates the earlier sign-off.
     IF OLD.review_status = 'approved' AND
        (NEW.title, NEW.notes, NEW.owner_label, NEW.group_id, NEW.due_date)
@@ -99,6 +108,7 @@ BEGIN
       NEW.review_status := 'pending';
       NEW.reviewer_id := NULL;
       NEW.reviewed_at := NULL;
+      IF NEW.status = 'done' THEN NEW.status := 'data_review'; END IF;
     END IF;
     IF NEW.review_status = 'approved' AND OLD.review_status IS DISTINCT FROM 'approved' THEN
       IF NOT public.is_company_reviewer(NEW.company_id) THEN RAISE EXCEPTION 'Reviewer permission required'; END IF;
