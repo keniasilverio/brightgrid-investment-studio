@@ -4,6 +4,7 @@ import {
   MessageSquare, FolderKanban, FileSpreadsheet, LineChart, GitCompare, ShieldCheck, BookOpen, LayoutDashboard, Moon, Sun, LogOut, BatteryCharging, ReceiptText, Building2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { workspaceDb } from "@/lib/company-workspace-db";
 import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,10 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+    const membership = await workspaceDb.from("company_memberships")
+      .select("company_id").eq("user_id", data.user.id).limit(1);
+    // Fail closed: no access to private modules when membership cannot be validated.
+    return { user: data.user, authorized: !membership.error && !!membership.data?.length };
   },
   component: Layout,
 });
@@ -33,7 +37,7 @@ const nav = [
 
 function Layout() {
   const { t, lang, setLang, dark, setDark } = usePrefs();
-  const { user } = Route.useRouteContext();
+  const { user, authorized } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -44,6 +48,14 @@ function Layout() {
     await router.invalidate();
     navigate({ to: "/auth", replace: true });
   }
+  if (!authorized) return <div className="flex min-h-screen items-center justify-center p-6">
+    <div className="w-full max-w-lg rounded-xl border bg-card p-8">
+      <h1 className="text-xl font-semibold">Private company access required</h1>
+      <p className="mt-3 text-sm text-muted-foreground">Your login is not authorized for the Vodasun workspace, or its permissions could not be verified. No company data is available. Contact your workspace administrator to request access.</p>
+      <p className="mt-2 break-all text-xs text-muted-foreground">{user.email}</p>
+      <button className="mt-5 rounded-md border px-4 py-2 text-sm hover:bg-muted" onClick={signOut}>Sign out</button>
+    </div>
+  </div>;
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
