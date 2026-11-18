@@ -116,19 +116,19 @@ function CompanyWorkspace() {
     toast.success("Task saved securely.");
   }
 
-  async function updateTask(id: string, changes: Partial<TaskRecord>) {
-    if (!company || (!canEdit && !canReview)) return;
+  const updateTask = useCallback(async (id: string, changes: Partial<TaskRecord>) => {
+    if (!companyId || (!canEdit && !canReview)) return;
     setSaving(id);
     const { data, error: updateError } = await workspaceDb.from("company_tasks")
-      .update(changes).eq("id", id).eq("company_id", company.id).select("*").single();
+      .update(changes).eq("id", id).eq("company_id", companyId).select("*").single();
     setSaving("");
     if (updateError) {
       toast.error(updateError.message);
       return;
     }
     setTasks(old => old.map(t => t.id === id ? data : t));
-    toast.success("Saved to Vodasun workspace.");
-  }
+    toast.success("Saved to company workspace.");
+  }, [companyId, canEdit, canReview]);
 
   async function setReview(task: TaskRecord, status: ReviewStatus) {
     if (!canReview) return;
@@ -257,9 +257,9 @@ function CompanyWorkspace() {
         <h2 className="text-xl font-semibold">{group.name} — Task board</h2>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">{workflowLanes.map(lane =>
           <div key={lane.id} onDragOver={e => { if (canEdit) e.preventDefault(); }}
-            onDrop={e => { e.preventDefault(); if (dragging && canEdit) void updateTask(dragging, {
-              status: lane.id, review_status: lane.id === "data_review" ? "pending" : undefined,
-            }); setDragging(""); }}
+            onDrop={e => { e.preventDefault(); if (dragging && canEdit) void updateTask(dragging,
+              lane.id === "data_review" ? { status: lane.id, review_status: "pending" } : { status: lane.id }
+            ); setDragging(""); }}
             className="min-h-48 rounded-xl border bg-muted/30 p-3">
             <h3 className="mb-3 text-sm font-semibold">{lane.label} <span className="text-muted-foreground">({groupTasks.filter(t => t.status === lane.id).length})</span></h3>
             <div className="space-y-2">{groupTasks.filter(t => t.status === lane.id).map(task =>
@@ -294,19 +294,29 @@ function TaskCard({ task, canEdit, canReview, disabled, onDrag, onDragEnd, onSav
   const [reviewNotes, setReviewNotes] = useState(task.review_notes);
   useEffect(() => { setOwner(task.owner_label); setNotes(task.notes); setReviewNotes(task.review_notes); },
     [task.id, task.owner_label, task.notes, task.review_notes]);
+  const dirty = (canEdit && (owner !== task.owner_label || notes !== task.notes)) ||
+    (canReview && reviewNotes !== task.review_notes);
+  useEffect(() => {
+    if (!dirty || disabled) return;
+    const changes: Partial<TaskRecord> = {};
+    if (canEdit && owner !== task.owner_label) changes.owner_label = owner;
+    if (canEdit && notes !== task.notes) changes.notes = notes;
+    if (canReview && reviewNotes !== task.review_notes) changes.review_notes = reviewNotes;
+    const timeout = window.setTimeout(() => { void onSave(task.id, changes); }, 900);
+    return () => window.clearTimeout(timeout);
+  }, [dirty, disabled, owner, notes, reviewNotes, task.id, task.owner_label, task.notes,
+    task.review_notes, canEdit, canReview, onSave]);
   return <div draggable={canEdit && !disabled} onDragStart={onDrag} onDragEnd={onDragEnd}
     className="rounded-lg border bg-card p-3 text-sm shadow-sm">
     <p className="font-semibold">{task.title}</p>
     <div className="mt-2 text-xs text-muted-foreground">Owner</div>
     <input aria-label={"Owner for " + task.title} disabled={!canEdit || disabled}
       className="mt-1 w-full rounded-md border bg-background px-2 py-1 text-xs" value={owner}
-      onChange={e => setOwner(e.target.value)}
-      onBlur={() => { if (owner !== task.owner_label) void onSave(task.id, { owner_label: owner }); }}/>
+      onChange={e => setOwner(e.target.value)}/>
     <div className="mt-2 text-xs text-muted-foreground">Notes / next action</div>
     <textarea aria-label={"Notes for " + task.title} rows={3} disabled={!canEdit || disabled}
       className="mt-1 w-full resize-y rounded-md border bg-background p-2 text-xs" value={notes}
-      onChange={e => setNotes(e.target.value)}
-      onBlur={() => { if (notes !== task.notes) void onSave(task.id, { notes }); }}/>
+      onChange={e => setNotes(e.target.value)}/>
     <div className="mt-2 text-xs text-muted-foreground">Data review: <strong>{task.review_status.replaceAll("_", " ")}</strong></div>
     {task.reviewed_at && <p className="mt-1 text-xs text-muted-foreground">Reviewed {new Date(task.reviewed_at).toLocaleDateString()}</p>}
     {canReview && <div className="mt-2 flex flex-wrap gap-1">
@@ -321,9 +331,9 @@ function TaskCard({ task, canEdit, canReview, disabled, onDrag, onDragEnd, onSav
       <div className="mt-2 text-xs text-muted-foreground">Review notes</div>
       <textarea aria-label={"Review notes for " + task.title} rows={2} disabled={!canReview || disabled}
         className="mt-1 w-full resize-y rounded border bg-background p-2 text-xs" value={reviewNotes}
-        onChange={e => setReviewNotes(e.target.value)}
-        onBlur={() => { if (reviewNotes !== task.review_notes) void onSave(task.id, { review_notes: reviewNotes }); }}/>
+        onChange={e => setReviewNotes(e.target.value)}/>
     </>}
     {disabled && <p role="status" className="mt-2 text-xs text-muted-foreground">Saving…</p>}
+    {!disabled && dirty && <p role="status" className="mt-2 text-xs text-muted-foreground">Unsaved edits · auto-saving…</p>}
   </div>;
 }
