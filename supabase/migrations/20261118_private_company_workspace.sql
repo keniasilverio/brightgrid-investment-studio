@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS public.company_tasks (
   title text NOT NULL,
   status text NOT NULL DEFAULT 'todo' CHECK (status IN ('todo','in_progress','data_review','blocked','done')),
   owner_id uuid REFERENCES auth.users(id),
+  owner_label text NOT NULL DEFAULT 'Unassigned',
   notes text NOT NULL DEFAULT '',
+  review_notes text NOT NULL DEFAULT '',
   review_status text NOT NULL DEFAULT 'not_submitted' CHECK (review_status IN ('not_submitted','pending','changes_requested','approved')),
   reviewer_id uuid REFERENCES auth.users(id),
   reviewed_at timestamptz,
@@ -54,14 +56,20 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
  SELECT EXISTS (SELECT 1 FROM public.company_memberships m
  WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid()))
 $$;
+CREATE OR REPLACE FUNCTION public.is_company_reviewer(target_company uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $
+ SELECT EXISTS (SELECT 1 FROM public.company_memberships m
+ WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid())
+ AND m.role IN ('admin','reviewer'))
+$;
 CREATE OR REPLACE FUNCTION public.is_company_editor(target_company uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
  SELECT EXISTS (SELECT 1 FROM public.company_memberships m
  WHERE m.company_id=target_company AND m.user_id=(SELECT auth.uid())
  AND m.role IN ('admin','editor'))
 $$;
-REVOKE ALL ON FUNCTION public.is_company_member(uuid),public.is_company_editor(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_company_member(uuid),public.is_company_editor(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.is_company_member(uuid),public.is_company_editor(uuid),public.is_company_reviewer(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_company_member(uuid),public.is_company_editor(uuid),public.is_company_reviewer(uuid) TO authenticated;
 CREATE POLICY "company visible to members" ON public.companies FOR SELECT TO authenticated USING (public.is_company_member(id));
 CREATE POLICY "membership visible to company members" ON public.company_memberships FOR SELECT TO authenticated USING (public.is_company_member(company_id));
 CREATE POLICY "work groups read by members" ON public.company_work_groups FOR SELECT TO authenticated USING (public.is_company_member(company_id));
@@ -71,6 +79,36 @@ CREATE POLICY "work groups delete by editors" ON public.company_work_groups FOR 
 CREATE POLICY "tasks read by members" ON public.company_tasks FOR SELECT TO authenticated USING (public.is_company_member(company_id));
 CREATE POLICY "tasks insert by editors" ON public.company_tasks FOR INSERT TO authenticated WITH CHECK (public.is_company_editor(company_id));
 CREATE POLICY "tasks update by editors" ON public.company_tasks FOR UPDATE TO authenticated USING (public.is_company_editor(company_id)) WITH CHECK (public.is_company_editor(company_id));
+CREATE POLICY "tasks update by reviewers" ON public.company_tasks FOR UPDATE TO authenticated USING (public.is_company_reviewer(company_id)) WITH CHECK (public.is_company_reviewer(company_id));
 CREATE POLICY "tasks delete by editors" ON public.company_tasks FOR DELETE TO authenticated USING (public.is_company_editor(company_id));
 -- No INSERT/UPDATE/DELETE grant for memberships or companies to browser clients.
 -- Provision the first company and its admin via trusted SQL/service-role operation only.
+
+-- Approval is a separate, authenticated action; imported "Done" items are not automatically approved.
+CREATE OR REPLACE FUNCTION public.enforce_company_task_review()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.review_status = 'approved' THEN RAISE EXCEPTION 'Cannot preapprove imported tasks'; END IF;
+  ELSE
+    IF NEW.review_status = 'approved' AND OLD.review_status IS DISTINCT FROM 'approved' THEN
+      IF NOT public.is_company_reviewer(NEW.company_id) THEN RAISE EXCEPTION 'Reviewer permission required'; END IF;
+      NEW.reviewer_id := (SELECT auth.uid());
+      NEW.reviewed_at := now();
+    ELSIF NEW.review_status IS DISTINCT FROM OLD.review_status THEN
+      NEW.reviewer_id := NULL;
+      NEW.reviewed_at := NULL;
+    END IF;
+    IF NEW.status = 'done' AND OLD.status IS DISTINCT FROM 'done'
+       AND NEW.review_status <> 'approved' THEN
+      RAISE EXCEPTION 'Approve data review before marking as done';
+    END IF;
+  END IF;
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+CREATE TRIGGER company_task_review_guard BEFORE INSERT OR UPDATE ON public.company_tasks
+FOR EACH ROW EXECUTE FUNCTION public.enforce_company_task_review();
+
+-- Only administrators with trusted database access can provision a company or membership.
+-- Disable self-registration in Supabase Auth settings; UI-level sign-up removal alone is not sufficient.
