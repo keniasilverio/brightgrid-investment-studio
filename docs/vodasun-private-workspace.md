@@ -39,7 +39,7 @@ The final query must return the intended user with `admin`. If it returns no row
 
 Use the **Import workspace JSON** control in **Company Workspace** with `vodasun_workspace_import.json` from the conversation, or a validated file of format `brightgrid-workspace-v1`. The import is scoped to the signed-in company's exact name. It creates missing work groups and tasks and skips existing matching task titles. RLS authorizes every database operation.
 
-Original map statuses are **not** an approval record. Historical `Done` imports remain unapproved until an authorized reviewer explicitly approves. Changes to title, notes, owner, group, or deadline invalidate previous review approval. When a task is moved to Done via the application, its review must already be approved.
+Original map statuses are **not** an approval record. Historical `Done` imports remain unapproved until an authorized reviewer explicitly approves. Changes to title, notes, owner, group, or deadline invalidate previous review approval and reopen a completed task in Data Review. When a task is moved to Done via the application, its review must already be approved.
 
 ## Invite future Vodasun colleagues
 
@@ -48,7 +48,7 @@ Create/invite the person through the trusted Supabase authentication/admin inter
 ## Scope and known limits
 
 - This protects **company work groups and tasks**. Existing valuation `projects` retain their earlier per-owner RLS and are not yet associated with a company. Do not infer that every app module is multi-user or company-scoped.
-- Browser inputs persist when you leave a field (blur); each write is sent to Supabase. Cloud storage requires a working connection. Failed saves display errors.
+- Task fields auto-save about 900 ms after typing stops; each write is sent to Supabase. Cloud storage requires a working connection. Failed saves display errors. Confirm the save message before closing a tab with recent edits.
 - This migration has not been applied to the live database through GitHub, and the live application has not been tested with real member/nonmember sessions from this repository change alone.
 - The import is not one atomic transaction; a partial import can be retried because matching tasks are skipped.
 - Protect administrator credentials, turn on MFA where supported, verify backups, and treat all company financial files as confidential.
