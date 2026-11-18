@@ -24,17 +24,16 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const nav = useNavigate();
-  const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) nav({ to: "/projects", replace: true });
+      if (data.user) nav({ to: "/portfolio", replace: true });
     });
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (s) nav({ to: "/projects", replace: true });
+      if (s) nav({ to: "/portfolio", replace: true });
     });
     return () => data.subscription.unsubscribe();
   }, [nav]);
@@ -42,14 +41,8 @@ function AuthPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    if (mode === "in") {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) toast.error(error.message);
-    } else {
-      const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
-      if (error) toast.error(error.message);
-      else toast.success("Check your email to confirm your account.");
-    }
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) toast.error(error.message);
     setBusy(false);
   }
 
@@ -61,26 +54,24 @@ function AuthPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-sidebar p-12 text-sidebar-foreground lg:flex">
-        <span className="font-semibold">CFO AI <span className="text-sidebar-primary">· Solar & BESS</span></span>
+        <span className="font-semibold">BrightGrid <span className="text-sidebar-primary">· Investment Studio</span></span>
         <p className="max-w-md text-2xl font-medium leading-snug">"Every number traceable. Every material change approved."</p>
-        <span className="text-xs opacity-60">Fictional example data only.</span>
+        <span className="text-xs opacity-60">Private company workspace · authorized accounts only.</span>
       </div>
       <div className="flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
-          <h1 className="text-2xl font-semibold">{mode === "in" ? "Sign in" : "Create account"}</h1>
+          <h1 className="text-2xl font-semibold">Sign in to your company workspace</h1>
           <form onSubmit={submit} className="mt-6 space-y-4">
             <div className="space-y-1.5"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div className="space-y-1.5"><Label htmlFor="pw">Password</Label><Input id="pw" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-            <Button className="w-full" disabled={busy}>{mode === "in" ? "Sign in" : "Sign up"}</Button>
+            <Button className="w-full" disabled={busy}>Sign in</Button>
           </form>
           <div className="my-6 text-center text-xs text-muted-foreground">or</div>
           <div className="space-y-2">
             <Button variant="outline" className="w-full" onClick={() => social("google")}>Continue with Google</Button>
             <button type="button" className="lovable-auth-button w-full" onClick={() => social("lovable")}>Continue with Lovable</button>
           </div>
-          <button className="mt-6 text-sm text-muted-foreground underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>
-            {mode === "in" ? "No account? Sign up" : "Have an account? Sign in"}
-          </button>
+          <p className="mt-6 text-sm text-muted-foreground">Invite-only access. Only approved company members can view the workspace. Ask your administrator for an account.</p>
         </div>
       </div>
     </div>
