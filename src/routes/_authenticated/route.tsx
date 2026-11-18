@@ -18,6 +18,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const nav = [
+  { to: "/portfolio", label: "Company Workspace", icon: LayoutDashboard, description: "Choose a company and map project stages, owners and blockers." },
   { to: "/chat", label: "AI CFO Chat", icon: MessageSquare, description: "Ask questions about projects and financial assumptions." },
   { to: "/projects", label: "Projects", icon: FolderKanban, description: "Create solar projects, manage assumptions and run Python valuations." },
   { to: "/models", label: "Financial Models", icon: FileSpreadsheet, planned: true, description: "Review, organize and export financial models." },
@@ -25,7 +26,6 @@ const nav = [
   { to: "/scenarios", label: "Scenario Analysis", icon: GitCompare, planned: true, description: "Compare base, downside and upside scenarios." },
   { to: "/auditor", label: "Model Auditor", icon: ShieldCheck, planned: true, description: "Check workbook formulas and model consistency." },
   { to: "/knowledge", label: "Knowledge Base", icon: BookOpen, planned: true, description: "Find reference methodology and project documentation." },
-  { to: "/portfolio", label: "Portfolio Dashboard", icon: LayoutDashboard, planned: true, description: "Track portfolio-wide projects and valuation outputs." },
   { to: "/models", label: "PPA Builder", icon: ReceiptText, planned: true, description: "On-site PPA pricing and customer savings (integration pending)." },
   { to: "/scenarios", label: "BESS Analysis", icon: BatteryCharging, planned: true, description: "Battery revenue, degradation and co-location (integration pending)." },
   { to: "/models", label: "CFO AI · Corporate Finance", icon: Building2, planned: true, description: "German BWA/DATEV income statement import (beta API, UI pending)." },
