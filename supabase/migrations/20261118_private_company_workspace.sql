@@ -93,6 +93,18 @@ BEGIN
     NEW.reviewer_id := NULL;
     NEW.reviewed_at := NULL;
   ELSE
+    IF NEW.company_id IS DISTINCT FROM OLD.company_id THEN
+      RAISE EXCEPTION 'Tasks cannot change company';
+    END IF;
+    -- Reviewer-only accounts may sign off or request changes, but may not
+    -- rewrite financial task content, ownership, status, group or deadlines.
+    IF public.is_company_reviewer(NEW.company_id)
+       AND NOT public.is_company_editor(NEW.company_id)
+       AND (NEW.group_id, NEW.title, NEW.status, NEW.owner_id, NEW.owner_label, NEW.notes, NEW.due_date, NEW.sort_order)
+           IS DISTINCT FROM
+           (OLD.group_id, OLD.title, OLD.status, OLD.owner_id, OLD.owner_label, OLD.notes, OLD.due_date, OLD.sort_order) THEN
+      RAISE EXCEPTION 'Reviewers cannot change task content';
+    END IF;
     IF (NEW.reviewer_id, NEW.reviewed_at) IS DISTINCT FROM (OLD.reviewer_id, OLD.reviewed_at) THEN
       RAISE EXCEPTION 'Review metadata cannot be assigned directly';
     END IF;
