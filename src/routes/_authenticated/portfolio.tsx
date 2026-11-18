@@ -1,7 +1,99 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PlannedPage } from "@/components/PlannedPage";
+import { useState } from "react";
+import { Building2, Plus, CheckCircle2, Clock3, AlertCircle, Workflow } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/portfolio")({
-  head: () => ({ meta: [{ title: "Portfolio Dashboard — CFO AI" }, { name: "description", content: "Portfolio Dashboard module (planned)." }] }),
-  component: () => <PlannedPage title="Portfolio Dashboard" phase="Phase 4" items={["SPV consolidation", "Portfolio valuation", "Debt & liquidity monitoring", "Budget vs actual"]} />,
+  head: () => ({ meta: [{ title: "Company Workspace — CFO AI" }] }),
+  component: CompanyWorkspace,
 });
+
+type Stage = { id: string; title: string; owner: string; status: "Done" | "In progress" | "Blocked" | "To do"; notes: string };
+type Portfolio = { id: string; name: string; stages: Stage[] };
+type Company = { id: string; name: string; portfolios: Portfolio[] };
+const examples: Company[] = [{
+  id: "demo", name: "Example Energy Group (fictional)", portfolios: [
+    { id: "pv1", name: "Solar Portfolio A", stages: [
+      { id: "a1", title: "Technical data & asset register", owner: "Asset Management", status: "Done", notes: "Capacity, yield and COD verified" },
+      { id: "a2", title: "Operating forecast", owner: "Finance", status: "In progress", notes: "Review production and OPEX assumptions" },
+      { id: "a3", title: "Debt reconciliation", owner: "Finance", status: "Blocked", notes: "Awaiting lender amortization schedule" },
+      { id: "a4", title: "Valuation & investment decision", owner: "Investment Team", status: "To do", notes: "Depends on debt reconciliation" },
+    ]},
+    { id: "pv2", name: "Solar + BESS Pipeline", stages: [
+      { id: "b1", title: "Technical data", owner: "Development", status: "Done", notes: "PV and storage sizing available" },
+      { id: "b2", title: "BESS revenue forecast", owner: "External Consultant", status: "Blocked", notes: "Awaiting updated market forecast" },
+      { id: "b3", title: "PPA pricing", owner: "Commercial", status: "In progress", notes: "Validate proposed contract assumptions" },
+      { id: "b4", title: "Investment committee package", owner: "Finance", status: "To do", notes: "Requires completed forecasts" },
+    ]},
+  ],
+}];
+const statusStyle: Record<Stage["status"], string> = {
+  Done: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  "In progress": "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  Blocked: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300",
+  "To do": "border-border bg-muted text-muted-foreground",
+};
+
+function CompanyWorkspace() {
+  const [companies, setCompanies] = useState<Company[]>(examples);
+  const [companyId, setCompanyId] = useState("demo");
+  const [portfolioId, setPortfolioId] = useState("pv1");
+  const [companyName, setCompanyName] = useState("");
+  const [portfolioName, setPortfolioName] = useState("");
+  const [newTask, setNewTask] = useState("");
+  const [newOwner, setNewOwner] = useState("");
+  const company = companies.find(c => c.id === companyId) ?? companies[0];
+  const portfolio = company.portfolios.find(p => p.id === portfolioId) ?? company.portfolios[0];
+  const allStages = company.portfolios.flatMap(p => p.stages);
+  const counts = (status: Stage["status"]) => allStages.filter(s => s.status === status).length;
+  function updateStage(id: string, changes: Partial<Stage>) {
+    setCompanies(old => old.map(c => c.id !== company.id ? c : { ...c, portfolios: c.portfolios.map(p => ({ ...p, stages: p.stages.map(s => s.id === id ? { ...s, ...changes } : s) })) }));
+  }
+  function addCompany() {
+    const name = companyName.trim(); if (!name) return;
+    const id = crypto.randomUUID();
+    setCompanies(old => [...old, { id, name, portfolios: [] }]);
+    setCompanyId(id); setPortfolioId(""); setCompanyName("");
+  }
+  function addPortfolio() {
+    const name = portfolioName.trim(); if (!name) return;
+    const id = crypto.randomUUID();
+    setCompanies(old => old.map(c => c.id === company.id ? { ...c, portfolios: [...c.portfolios, { id, name, stages: [] }] } : c));
+    setPortfolioId(id); setPortfolioName("");
+  }
+  function addTask() {
+    const title = newTask.trim(); if (!title || !portfolio) return;
+    setCompanies(old => old.map(c => c.id === company.id ? { ...c, portfolios: c.portfolios.map(p => p.id === portfolio.id ? { ...p, stages: [...p.stages, { id: crypto.randomUUID(), title, owner: newOwner.trim() || "Unassigned", status: "To do", notes: "" }] } : p) } : c));
+    setNewTask(""); setNewOwner("");
+  }
+  return <div className="mx-auto max-w-7xl space-y-6 p-6 md:p-8">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground"><Building2 className="h-4 w-4"/> Company workspace</div>
+        <h1 className="mt-2 text-3xl font-semibold">Portfolio & Work Map</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Track deliverables, responsibilities, blockers and the next action for each portfolio.</p></div>
+      <select aria-label="Select company" className="rounded-md border bg-background px-3 py-2 text-sm" value={company.id} onChange={e => {setCompanyId(e.target.value);setPortfolioId("");}}>
+        {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+    </div>
+    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><strong>Workspace prototype — browser session only.</strong> This example is fictional. Changes are not saved or shared with teammates. Company access controls, secure database storage and invitations must be implemented before using confidential company data.</div>
+    <div className="flex flex-wrap gap-2">
+      <input className="rounded-md border bg-background px-3 py-2 text-sm" placeholder="New company name" value={companyName} onChange={e => setCompanyName(e.target.value)}/>
+      <button className="flex items-center gap-1 rounded-md border px-3 py-2 text-sm hover:bg-muted" onClick={addCompany}><Plus className="h-4 w-4"/> Add company</button>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {([{label:"Done",value:counts("Done"),icon:CheckCircle2},{label:"In progress",value:counts("In progress"),icon:Clock3},{label:"Blocked",value:counts("Blocked"),icon:AlertCircle},{label:"To do",value:counts("To do"),icon:Workflow}] as const).map(k => <div key={k.label} className="rounded-lg border bg-card p-4"><div className="flex items-center gap-2 text-sm text-muted-foreground"><k.icon className="h-4 w-4"/>{k.label}</div><div className="mt-2 text-3xl font-semibold">{k.value}</div></div>)}
+    </div>
+    <div className="rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Portfolios</h2><div className="flex gap-2"><input className="w-44 rounded-md border bg-background px-3 py-2 text-sm" placeholder="New portfolio" value={portfolioName} onChange={e => setPortfolioName(e.target.value)}/><button onClick={addPortfolio} className="rounded-md border px-3 py-2 text-sm">Add</button></div></div>
+      <div className="mt-4 flex flex-wrap gap-2">{company.portfolios.map(p => <button key={p.id} onClick={() => setPortfolioId(p.id)} className={`rounded-full border px-4 py-2 text-sm ${portfolio?.id === p.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{p.name} · {p.stages.length}</button>)}</div>
+    </div>
+    {portfolio ? <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{portfolio.name} — Workflow map</h2>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">{portfolio.stages.map((s, index) => <div key={s.id} className="rounded-xl border bg-card p-4">
+        <div className="mb-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">STEP {index + 1}</span><select aria-label={`Status for ${s.title}`} value={s.status} onChange={e => updateStage(s.id, {status: e.target.value as Stage["status"]})} className={`max-w-32 rounded-md border px-2 py-1 text-xs ${statusStyle[s.status]}`}>{(["Done","In progress","Blocked","To do"] as const).map(v => <option key={v}>{v}</option>)}</select></div>
+        <h3 className="min-h-12 font-semibold">{s.title}</h3><label className="mt-3 block text-xs text-muted-foreground">Current owner</label><input aria-label={`Owner for ${s.title}`} className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm" value={s.owner} onChange={e => updateStage(s.id, {owner:e.target.value})}/>
+        <label className="mt-3 block text-xs text-muted-foreground">What's missing / next action</label><textarea aria-label={`Next action for ${s.title}`} rows={3} className="mt-1 w-full resize-y rounded-md border bg-background px-2 py-1.5 text-sm" value={s.notes} onChange={e => updateStage(s.id, {notes:e.target.value})}/>
+      </div>)}</div>
+      <div className="flex flex-wrap gap-2 rounded-lg border bg-card p-3"><input className="min-w-48 flex-1 rounded-md border bg-background px-3 py-2 text-sm" placeholder="New workflow step / deliverable" value={newTask} onChange={e => setNewTask(e.target.value)}/><input className="w-40 rounded-md border bg-background px-3 py-2 text-sm" placeholder="Responsible person" value={newOwner} onChange={e => setNewOwner(e.target.value)}/><button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" onClick={addTask}>Add step</button></div>
+    </div> : <div className="rounded-lg border p-8 text-center text-muted-foreground">Create a portfolio to start building its workflow map.</div>}
+  </div>;
+}
