@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  MessageSquare, FolderKanban, FileSpreadsheet, LineChart, GitCompare, ShieldCheck, BookOpen, LayoutDashboard, Moon, Sun, LogOut, BatteryCharging, ReceiptText, Building2,
+  MessageSquare, FolderKanban, FileSpreadsheet, LineChart, GitCompare, ShieldCheck, BookOpen, LayoutDashboard, Moon, Sun, LogOut, BatteryCharging, ReceiptText, Building2, Briefcase,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { workspaceDb } from "@/lib/company-workspace-db";
@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 const nav = [
   { to: "/portfolio", label: "Company Workspace", icon: LayoutDashboard, description: "Choose a company and map project stages, owners and blockers." },
+  { to: "/business-plans", label: "Business Plans", icon: Briefcase, description: "One workspace per project: import inputs, get P&L, balance sheet and cash flow." },
   { to: "/chat", label: "AI CFO Chat", icon: MessageSquare, description: "Ask questions about projects and financial assumptions." },
   { to: "/projects", label: "Projects", icon: FolderKanban, description: "Create solar projects, manage assumptions and run Python valuations." },
   { to: "/models", label: "Financial Models", icon: FileSpreadsheet, planned: true, description: "Review, organize and export financial models." },
@@ -50,8 +51,8 @@ function Layout() {
   }
   if (!authorized) return <div className="flex min-h-screen items-center justify-center p-6">
     <div className="w-full max-w-lg rounded-xl border bg-card p-8">
-      <h1 className="text-xl font-semibold">Private company access required</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Your login is not authorized for the Vodasun workspace, or its permissions could not be verified. No company data is available. Contact your workspace administrator to request access.</p>
+      <h1 className="text-xl font-semibold">Private workspace access required</h1>
+      <p className="mt-3 text-sm text-muted-foreground">Your login is not authorized for this private workspace, or its permissions could not be verified. No company data is available. Contact your workspace administrator to request access.</p>
       <p className="mt-2 break-all text-xs text-muted-foreground">{user.email}</p>
       <button className="mt-5 rounded-md border px-4 py-2 text-sm hover:bg-muted" onClick={signOut}>Sign out</button>
     </div>
@@ -71,7 +72,7 @@ function Layout() {
               activeProps={{ className: "bg-sidebar-accent !opacity-100 font-medium" }}
             >
               <n.icon className="h-4 w-4" />
-              <span className="min-w-0 flex-1"><span className="block">{n.label}</span><span className="mt-0.5 block text-[10px] leading-tight opacity-65">{n.description}</span></span>
+              <span className="min-w-0 flex-1"><span className="block">{t(n.label)}</span><span className="mt-0.5 block text-[10px] leading-tight opacity-65">{n.description}</span></span>
               {"planned" in n && <span className="rounded bg-sidebar-border px-1.5 text-[10px] uppercase tracking-wide">{t("Planned")}</span>}
             </Link>
           ))}
