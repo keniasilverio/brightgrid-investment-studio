@@ -51,7 +51,7 @@ function Layout() {
   if (!authorized) return <div className="flex min-h-screen items-center justify-center p-6">
     <div className="w-full max-w-lg rounded-xl border bg-card p-8">
       <h1 className="text-xl font-semibold">Private company access required</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Your login is not authorized for the Vodasun workspace, or its permissions could not be verified. No company data is available. Contact your workspace administrator to request access.</p>
+      <p className="mt-3 text-sm text-muted-foreground">Your login is not authorized for the company workspace, or its permissions could not be verified. No company data is available. Contact your workspace administrator to request access.</p>
       <p className="mt-2 break-all text-xs text-muted-foreground">{user.email}</p>
       <button className="mt-5 rounded-md border px-4 py-2 text-sm hover:bg-muted" onClick={signOut}>Sign out</button>
     </div>
