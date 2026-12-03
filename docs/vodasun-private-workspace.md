@@ -1,4 +1,4 @@
-# Vodasun private workspace — activation checklist
+#private workspace — activation checklist
 
 The company board is now cloud-backed: `src/routes/_authenticated/portfolio.tsx` reads and writes company-specific tasks to Supabase. It does **not** use localStorage as a fallback and does **not** embed Vodasun financial data in the repo.
 
