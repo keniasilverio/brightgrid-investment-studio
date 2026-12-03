@@ -10,6 +10,7 @@ const dict: Record<string, { pt: string }> = {
   "Model Auditor": { pt: "Auditor de Modelos" },
   "Knowledge Base": { pt: "Base de Conhecimento" },
   "Portfolio Dashboard": { pt: "Painel de Portfólio" },
+  "Business Plans": { pt: "Planos de Negócio" },
   "Sign out": { pt: "Sair" },
   "New project": { pt: "Novo projeto" },
   "Run valuation": { pt: "Executar avaliação" },
