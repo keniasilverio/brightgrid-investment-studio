@@ -9,7 +9,7 @@ export const solarModuleGuide = {
     "Run the Python model to estimate annual electricity production, revenue, operating costs and unlevered cash flows.",
     "Review NPV and project IRR, compare assumptions and export a formula-linked Excel workbook for independent checking.",
   ],
-  scope: "Current calculation: unlevered, pre-tax solar PV with a fixed electricity price and annual production degradation. EEG negative-price rules, debt, BESS, taxes and price escalation are not calculated yet.",
+  scope: "Current calculation: unlevered, pre-tax solar PV with a fixed electricity price and annual production degradation. Optional fixed-rate annuity debt financing is included for equity cash flow. EEG negative-price rules, BESS, taxes and price escalation are not calculated.",
 };
 export const groupHelp: Record<string, string> = {
   "Site & timing": "Define where the plant is located, its size and operating timeline. The current model uses capacity and lifetime; location and COD are informational only.",
@@ -17,7 +17,7 @@ export const groupHelp: Record<string, string> = {
   "CAPEX & OPEX": "Describe the initial investment and recurring operating expenses. These costs reduce project cash flow and investment returns.",
   "Revenue & EEG": "Choose the assumed electricity price. The current engine uses a constant price only; EEG eligibility, negative-price curtailment and PPA expiry are not modeled.",
   "Debt financing": "Define how much CAPEX is funded by debt, the fixed interest rate and repayment tenor. Equity IRR reflects the remaining equity investment and annual debt service.",
-  "Macro, tax & discounting": "Set the rate used to discount future cash flows. Taxes, inflation and price escalation are shown for future functionality but are not applied yet.",
+  "Macro, tax & discounting": "Set the rate used to discount future cash flows. Taxes, inflation and price escalation are excluded from this calculation.",
 };
 export const fieldHelp: Record<string, { meaning: string; effect: string; supported: boolean }> = {
   location: { meaning: "The geographic location of the solar plant.", effect: "Recorded for project identification; no location-based calculation yet.", supported: false },

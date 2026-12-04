@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  MessageSquare, FolderKanban, FileSpreadsheet, LineChart, GitCompare, ShieldCheck, BookOpen, LayoutDashboard, Moon, Sun, LogOut, BatteryCharging, ReceiptText, Building2, Briefcase,
+  FolderKanban, LayoutDashboard, Moon, Sun, LogOut, Briefcase,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { workspaceDb } from "@/lib/company-workspace-db";
@@ -10,11 +10,12 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
     const membership = await workspaceDb.from("company_memberships")
       .select("company_id").eq("user_id", data.user.id).limit(1);
+    if (["/models", "/valuation", "/scenarios", "/auditor", "/knowledge", "/chat"].includes(location.pathname.replace(/\/$/, ""))) throw redirect({ to: "/projects" });
     // Fail closed: no access to private modules when membership cannot be validated.
     return { user: data.user, authorized: !membership.error && !!membership.data?.length };
   },
@@ -24,16 +25,7 @@ export const Route = createFileRoute("/_authenticated")({
 const nav = [
   { to: "/portfolio", label: "Company Workspace", icon: LayoutDashboard, description: "Choose a company and map project stages, owners and blockers." },
   { to: "/business-plans", label: "Business Plans", icon: Briefcase, description: "One workspace per project: import inputs, get P&L, balance sheet and cash flow." },
-  { to: "/chat", label: "AI CFO Chat", icon: MessageSquare, description: "Ask questions about projects and financial assumptions." },
   { to: "/projects", label: "Projects", icon: FolderKanban, description: "Create solar projects, manage assumptions and run Python valuations." },
-  { to: "/models", label: "Financial Models", icon: FileSpreadsheet, planned: true, description: "Review, organize and export financial models." },
-  { to: "/valuation", label: "Advanced Valuation", icon: LineChart, planned: true, description: "Reverse valuation, debt and equity-return analysis." },
-  { to: "/scenarios", label: "Scenario Analysis", icon: GitCompare, planned: true, description: "Compare base, downside and upside scenarios." },
-  { to: "/auditor", label: "Model Auditor", icon: ShieldCheck, planned: true, description: "Check workbook formulas and model consistency." },
-  { to: "/knowledge", label: "Knowledge Base", icon: BookOpen, planned: true, description: "Find reference methodology and project documentation." },
-  { to: "/models", label: "PPA Builder", icon: ReceiptText, planned: true, description: "On-site PPA pricing and customer savings (integration pending)." },
-  { to: "/scenarios", label: "BESS Analysis", icon: BatteryCharging, planned: true, description: "Battery revenue, degradation and co-location (integration pending)." },
-  { to: "/models", label: "CFO AI · Corporate Finance", icon: Building2, planned: true, description: "German BWA/DATEV income statement import (beta API, UI pending)." },
 ] as const;
 
 function Layout() {
@@ -60,7 +52,7 @@ function Layout() {
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
-        <div className="px-5 py-5 text-sm font-semibold">CFO AI <span className="text-sidebar-primary">· Solar & BESS</span></div>
+        <div className="px-5 py-5 text-sm font-semibold">CFO AI <span className="text-sidebar-primary">· Solar Finance</span></div>
         <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3" aria-label="Financial modules">
           {nav.map((n) => (
             <Link
@@ -73,7 +65,6 @@ function Layout() {
             >
               <n.icon className="h-4 w-4" />
               <span className="min-w-0 flex-1"><span className="block">{t(n.label)}</span><span className="mt-0.5 block text-[10px] leading-tight opacity-65">{n.description}</span></span>
-              {"planned" in n && <span className="rounded bg-sidebar-border px-1.5 text-[10px] uppercase tracking-wide">{t("Planned")}</span>}
             </Link>
           ))}
         </nav>

@@ -61,7 +61,7 @@ function ProjectPage() {
   const [dirty, setDirty] = useState(false);
   const [running, setRunning] = useState(false);
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
-  const [showDemo, setShowDemo] = useState(true);
+  const [showDemo, setShowDemo] = useState(false);
   const run = useServerFn(runValuation);
   const exp = useServerFn(exportExcel);
   const getTemplate = useServerFn(downloadSolarTemplate);
@@ -77,17 +77,18 @@ function ProjectPage() {
   const issues = parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
 
   async function save() {
-    if (!parsed.success) { toast.error("Fix invalid inputs before saving."); return; }
+    if (!parsed.success) { toast.error("Fix invalid inputs before saving."); return false; }
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("projects").update({ assumptions: parsed.data, location: parsed.data.location }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
+    if (error) { toast.error(error.message); return false; }
     await supabase.from("audit_log").insert({ owner_id: u.user!.id, project_id: id, action: "assumptions_updated", details: {} });
     await qc.invalidateQueries({ queryKey: ["project", id] });
     toast.success("Assumptions saved (new version).");
+    return true;
   }
 
   async function doRun() {
-    if (dirty) await save();
+    if (dirty && !(await save())) return;
     setRunning(true);
     try {
       const r = await run({ data: { projectId: id } });
@@ -215,12 +216,12 @@ function ProjectPage() {
         </TabsList>
 
         <TabsContent value="assumptions" className="mt-4 grid gap-6 lg:grid-cols-2">
-          {assumptionGroups.map((g) => (
+          {assumptionGroups.filter(g => g.fields.some(f => fieldHelp[f.key]?.supported || f.key === "location")).map((g) => (
             <section key={g.title} className="rounded-lg border bg-card">
               <div className="border-b px-4 py-3"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{groupHelp[g.title]}</p></div>
               <table className="w-full text-sm">
                 <tbody>
-                  {g.fields.map((f) => (
+                  {g.fields.filter(f => fieldHelp[f.key]?.supported || f.key === "location").map((f) => (
                     <tr key={f.key} className="border-b last:border-0">
                       <td className="px-4 py-2 align-top"><span className="font-medium">{f.label}</span>{fieldHelp[f.key] && <><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fieldHelp[f.key]?.meaning}</p><p className="mt-1 text-xs leading-relaxed"><span className="font-medium">Calculation impact:</span> {fieldHelp[f.key]?.effect}</p>{!fieldHelp[f.key]?.supported && <span className="mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">Not yet calculated</span>}</>}{issues[f.key] && <div className="text-xs text-destructive">{issues[f.key]}</div>}</td>
                       <td className="w-20 text-xs text-muted-foreground">{f.unit}</td>
@@ -246,13 +247,13 @@ function ProjectPage() {
             </section>
           ))}
           <p className="text-xs text-muted-foreground lg:col-span-2">
-            EEG rules (incl. negative-price provisions) are passed to the engine as a versioned regime identifier; they are not hardcoded in this app.
+            The engine uses a constant selected electricity price. EEG negative-price rules, contract expiry, taxes and escalation are not calculated.
           </p>
         </TabsContent>
 
         <TabsContent value="results" className="mt-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-            <div><p className="text-sm font-semibold">Understanding the results</p><p className="text-xs text-muted-foreground">Explore an illustrative solar PV example before running your own model.</p></div>
+            <div><p className="text-sm font-semibold">Understanding the results</p><p className="text-xs text-muted-foreground">Run your own valuation to see calculated results. An optional fictional example is available for learning.</p></div>
             <Button variant="outline" size="sm" onClick={() => setShowDemo(v => !v)}>{showDemo ? "Hide demo" : "Show demo"}</Button>
           </div>
           {!out && !showDemo ? (
