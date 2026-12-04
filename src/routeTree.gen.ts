@@ -19,7 +19,9 @@ import { Route as AuthenticatedModelsRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPortfolioRouteImport } from './routes/_authenticated/portfolio'
 import { Route as AuthenticatedScenariosRouteImport } from './routes/_authenticated/scenarios'
 import { Route as AuthenticatedValuationRouteImport } from './routes/_authenticated/valuation'
+import { Route as AuthenticatedBusinessPlansIndexRouteImport } from './routes/_authenticated/business-plans.index'
 import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects.index'
+import { Route as AuthenticatedBusinessPlansIdRouteImport } from './routes/_authenticated/business-plans.$id'
 import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated/projects.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,12 +73,23 @@ const AuthenticatedValuationRoute = AuthenticatedValuationRouteImport.update({
   path: '/valuation',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBusinessPlansIndexRoute =
+  AuthenticatedBusinessPlansIndexRouteImport.update({
+    id: '/business-plans/',
+    path: '/business-plans/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProjectsIndexRoute =
   AuthenticatedProjectsIndexRouteImport.update({
     id: '/projects/',
     path: '/projects/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBusinessPlansIdRoute = AuthenticatedBusinessPlansIdRouteImport.update({
+  id: '/business-plans/$id',
+  path: '/business-plans/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
   id: '/projects/$id',
   path: '/projects/$id',
@@ -93,7 +106,9 @@ export interface FileRoutesByFullPath {
   '/portfolio': typeof AuthenticatedPortfolioRoute
   '/scenarios': typeof AuthenticatedScenariosRoute
   '/valuation': typeof AuthenticatedValuationRoute
+  '/business-plans/$id': typeof AuthenticatedBusinessPlansIdRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/business-plans/': typeof AuthenticatedBusinessPlansIndexRoute
   '/projects/': typeof AuthenticatedProjectsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -106,7 +121,9 @@ export interface FileRoutesByTo {
   '/portfolio': typeof AuthenticatedPortfolioRoute
   '/scenarios': typeof AuthenticatedScenariosRoute
   '/valuation': typeof AuthenticatedValuationRoute
+  '/business-plans/$id': typeof AuthenticatedBusinessPlansIdRoute
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/business-plans': typeof AuthenticatedBusinessPlansIndexRoute
   '/projects': typeof AuthenticatedProjectsIndexRoute
 }
 export interface FileRoutesById {
@@ -121,7 +138,9 @@ export interface FileRoutesById {
   '/_authenticated/portfolio': typeof AuthenticatedPortfolioRoute
   '/_authenticated/scenarios': typeof AuthenticatedScenariosRoute
   '/_authenticated/valuation': typeof AuthenticatedValuationRoute
+  '/_authenticated/business-plans/$id': typeof AuthenticatedBusinessPlansIdRoute
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRoute
+  '/_authenticated/business-plans/': typeof AuthenticatedBusinessPlansIndexRoute
   '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
 }
 export interface FileRouteTypes {
@@ -136,7 +155,9 @@ export interface FileRouteTypes {
     | '/portfolio'
     | '/scenarios'
     | '/valuation'
+    | '/business-plans/$id'
     | '/projects/$id'
+    | '/business-plans/'
     | '/projects/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -149,7 +170,9 @@ export interface FileRouteTypes {
     | '/portfolio'
     | '/scenarios'
     | '/valuation'
+    | '/business-plans/$id'
     | '/projects/$id'
+    | '/business-plans'
     | '/projects'
   id:
     | '__root__'
@@ -163,7 +186,9 @@ export interface FileRouteTypes {
     | '/_authenticated/portfolio'
     | '/_authenticated/scenarios'
     | '/_authenticated/valuation'
+    | '/_authenticated/business-plans/$id'
     | '/_authenticated/projects/$id'
+    | '/_authenticated/business-plans/'
     | '/_authenticated/projects/'
   fileRoutesById: FileRoutesById
 }
@@ -245,11 +270,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedValuationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/business-plans/': {
+      id: '/_authenticated/business-plans/'
+      path: '/business-plans'
+      fullPath: '/business-plans/'
+      preLoaderRoute: typeof AuthenticatedBusinessPlansIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/projects/': {
       id: '/_authenticated/projects/'
       path: '/projects'
       fullPath: '/projects/'
       preLoaderRoute: typeof AuthenticatedProjectsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/business-plans/$id': {
+      id: '/_authenticated/business-plans/$id'
+      path: '/business-plans/$id'
+      fullPath: '/business-plans/$id'
+      preLoaderRoute: typeof AuthenticatedBusinessPlansIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/projects/$id': {
@@ -270,7 +309,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPortfolioRoute: typeof AuthenticatedPortfolioRoute
   AuthenticatedScenariosRoute: typeof AuthenticatedScenariosRoute
   AuthenticatedValuationRoute: typeof AuthenticatedValuationRoute
+  AuthenticatedBusinessPlansIdRoute: typeof AuthenticatedBusinessPlansIdRoute
   AuthenticatedProjectsIdRoute: typeof AuthenticatedProjectsIdRoute
+  AuthenticatedBusinessPlansIndexRoute: typeof AuthenticatedBusinessPlansIndexRoute
   AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
 }
 
@@ -282,7 +323,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPortfolioRoute: AuthenticatedPortfolioRoute,
   AuthenticatedScenariosRoute: AuthenticatedScenariosRoute,
   AuthenticatedValuationRoute: AuthenticatedValuationRoute,
+  AuthenticatedBusinessPlansIdRoute: AuthenticatedBusinessPlansIdRoute,
   AuthenticatedProjectsIdRoute: AuthenticatedProjectsIdRoute,
+  AuthenticatedBusinessPlansIndexRoute: AuthenticatedBusinessPlansIndexRoute,
   AuthenticatedProjectsIndexRoute: AuthenticatedProjectsIndexRoute,
 }
 

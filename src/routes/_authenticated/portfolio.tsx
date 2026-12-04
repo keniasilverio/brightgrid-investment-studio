@@ -210,7 +210,7 @@ function CompanyWorkspace() {
     </div>}
     {!error && !companies.length && <div className="rounded-lg border bg-card p-6">
       <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5"/> Private access required</h2>
-      <p className="mt-2 text-sm text-muted-foreground">This login has not been assigned to a company. Ask the company workspace administrator to authorize your account. Company data is never shown to unapproved accounts.</p>
+      <p className="mt-2 text-sm text-muted-foreground">This login has not been assigned to a company. Ask the workspace administrator to authorize your account. Company data is never shown to unapproved accounts.</p>
     </div>}
     {company && !error && <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
@@ -251,7 +251,7 @@ function CompanyWorkspace() {
             (g.id === groupId ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
             {g.name} <span className="opacity-70">· {tasks.filter(t => t.group_id === g.id).length}</span>
           </button>)}</div>
-        {groups.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No company groups yet. Create a group or import your existing company work map.</p>}
+        {groups.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No company groups yet. Create a group or import your existing work map.</p>}
       </section>
       {group && <section className="space-y-4">
         <h2 className="text-xl font-semibold">{group.name} — Task board</h2>
