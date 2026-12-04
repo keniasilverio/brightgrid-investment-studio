@@ -18,15 +18,16 @@ export type Database = {
         Row: {
           action: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           owner_id: string
           project_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           owner_id?: string
           project_id?: string | null
@@ -34,7 +35,7 @@ export type Database = {
         Update: {
           action?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           owner_id?: string
           project_id?: string | null
@@ -58,6 +59,7 @@ export type Database = {
           project_id: string | null
           role: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -84,9 +86,171 @@ export type Database = {
           },
         ]
       }
+      companies: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      company_memberships: {
+        Row: {
+          company_id: string
+          created_at: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_memberships_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_tasks: {
+        Row: {
+          company_id: string
+          created_at: string
+          due_date: string | null
+          group_id: string
+          id: string
+          notes: string
+          owner_id: string | null
+          owner_label: string
+          review_notes: string
+          review_status: string
+          reviewed_at: string | null
+          reviewer_id: string | null
+          sort_order: number
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          due_date?: string | null
+          group_id: string
+          id?: string
+          notes?: string
+          owner_id?: string | null
+          owner_label?: string
+          review_notes?: string
+          review_status?: string
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          sort_order?: number
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          due_date?: string | null
+          group_id?: string
+          id?: string
+          notes?: string
+          owner_id?: string | null
+          owner_label?: string
+          review_notes?: string
+          review_status?: string
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          sort_order?: number
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_tasks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_tasks_company_id_group_id_fkey"
+            columns: ["company_id", "group_id"]
+            isOneToOne: false
+            referencedRelation: "company_work_groups"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "company_tasks_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "company_work_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_work_groups: {
+        Row: {
+          company_id: string
+          created_at: string
+          group_type: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          group_type?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          group_type?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_work_groups_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
-          assumptions: Json
+          assumptions: NonNullable<Json>
           assumptions_version: number
           country: string
           created_at: string
@@ -97,8 +261,9 @@ export type Database = {
           technology: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          assumptions?: Json
+          assumptions?: NonNullable<Json>
           assumptions_version?: number
           country?: string
           created_at?: string
@@ -110,7 +275,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          assumptions?: Json
+          assumptions?: NonNullable<Json>
           assumptions_version?: number
           country?: string
           created_at?: string
@@ -130,19 +295,20 @@ export type Database = {
           engine_version: string | null
           error: string | null
           id: string
-          inputs: Json
+          inputs: NonNullable<Json>
           outputs: Json | null
           owner_id: string
           project_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           assumptions_version: number
           created_at?: string
           engine_version?: string | null
           error?: string | null
           id?: string
-          inputs: Json
+          inputs: NonNullable<Json>
           outputs?: Json | null
           owner_id?: string
           project_id: string
@@ -154,7 +320,7 @@ export type Database = {
           engine_version?: string | null
           error?: string | null
           id?: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           outputs?: Json | null
           owner_id?: string
           project_id?: string
@@ -175,7 +341,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_company_editor: { Args: { target_company: string }; Returns: boolean }
+      is_company_member: { Args: { target_company: string }; Returns: boolean }
+      is_company_reviewer: {
+        Args: { target_company: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
