@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAuditorRouteImport } from './routes/_authenticated/auditor'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedMarketRouteImport } from './routes/_authenticated/market'
 import { Route as AuthenticatedKnowledgeRouteImport } from './routes/_authenticated/knowledge'
 import { Route as AuthenticatedModelsRouteImport } from './routes/_authenticated/models'
 import { Route as AuthenticatedPortfolioRouteImport } from './routes/_authenticated/portfolio'
@@ -46,6 +47,11 @@ const AuthenticatedAuditorRoute = AuthenticatedAuditorRouteImport.update({
 const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMarketRoute = AuthenticatedMarketRouteImport.update({
+  id: '/market',
+  path: '/market',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedKnowledgeRoute = AuthenticatedKnowledgeRouteImport.update({
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/auditor': typeof AuthenticatedAuditorRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/market': typeof AuthenticatedMarketRoute
   '/knowledge': typeof AuthenticatedKnowledgeRoute
   '/models': typeof AuthenticatedModelsRoute
   '/portfolio': typeof AuthenticatedPortfolioRoute
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/auditor': typeof AuthenticatedAuditorRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/market': typeof AuthenticatedMarketRoute
   '/knowledge': typeof AuthenticatedKnowledgeRoute
   '/models': typeof AuthenticatedModelsRoute
   '/portfolio': typeof AuthenticatedPortfolioRoute
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/auditor': typeof AuthenticatedAuditorRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
+  '/_authenticated/market': typeof AuthenticatedMarketRoute
   '/_authenticated/knowledge': typeof AuthenticatedKnowledgeRoute
   '/_authenticated/models': typeof AuthenticatedModelsRoute
   '/_authenticated/portfolio': typeof AuthenticatedPortfolioRoute
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/auditor'
     | '/chat'
+    | '/market'
     | '/knowledge'
     | '/models'
     | '/portfolio'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/auditor'
     | '/chat'
+    | '/market'
     | '/knowledge'
     | '/models'
     | '/portfolio'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/auditor'
     | '/_authenticated/chat'
+    | '/_authenticated/market'
     | '/_authenticated/knowledge'
     | '/_authenticated/models'
     | '/_authenticated/portfolio'
@@ -234,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/market': {
+      id: '/_authenticated/market'
+      path: '/market'
+      fullPath: '/market'
+      preLoaderRoute: typeof AuthenticatedMarketRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/knowledge': {
@@ -305,6 +324,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAuditorRoute: typeof AuthenticatedAuditorRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
+  AuthenticatedMarketRoute: typeof AuthenticatedMarketRoute
   AuthenticatedKnowledgeRoute: typeof AuthenticatedKnowledgeRoute
   AuthenticatedModelsRoute: typeof AuthenticatedModelsRoute
   AuthenticatedPortfolioRoute: typeof AuthenticatedPortfolioRoute
@@ -319,6 +339,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAuditorRoute: AuthenticatedAuditorRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
+  AuthenticatedMarketRoute: AuthenticatedMarketRoute,
   AuthenticatedKnowledgeRoute: AuthenticatedKnowledgeRoute,
   AuthenticatedModelsRoute: AuthenticatedModelsRoute,
   AuthenticatedPortfolioRoute: AuthenticatedPortfolioRoute,

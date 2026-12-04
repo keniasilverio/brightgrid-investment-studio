@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  FolderKanban, LayoutDashboard, Moon, Sun, LogOut, Briefcase,
+  FolderKanban, LayoutDashboard, Moon, Sun, LogOut, Briefcase, ChartNoAxesCombined,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { workspaceDb } from "@/lib/company-workspace-db";
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_authenticated")({
 const nav = [
   { to: "/portfolio", label: "Company Workspace", icon: LayoutDashboard, description: "Choose a company and map project stages, owners and blockers." },
   { to: "/business-plans", label: "Business Plans", icon: Briefcase, description: "One workspace per project: import inputs, get P&L, balance sheet and cash flow." },
+  { to: "/market", label: "German Power Market", icon: ChartNoAxesCombined, description: "Published negative-price statistics, EEG rules and revenue sensitivity." },
   { to: "/projects", label: "Projects", icon: FolderKanban, description: "Create solar projects, manage assumptions and run Python valuations." },
 ] as const;
 
