@@ -94,7 +94,7 @@ function WorkspacePage() {
     try {
       const r = await getTemplate({ data: { sector: workspace.sector, example } });
       if (!r.ok) toast.error(r.error);
-      else saveXlsx(r.base64, `bp_inputs_${workspace.sector}${example ? "_example" : ""}.xlsx`);
+      else saveXlsx(r.base64, r.filename ?? `bp_inputs_${workspace.sector}${example ? "_example" : ""}.xlsx`);
     } finally {
       setBusy(null);
     }
@@ -138,7 +138,7 @@ function WorkspacePage() {
     try {
       const r = await exportResults({ data: { runId: lastValid.id } });
       if (!r.ok) toast.error(r.error);
-      else saveXlsx(r.base64, `${slug(workspace.name)}_results.xlsx`);
+      else saveXlsx(r.base64, `${slug(workspace.name)}_${r.filename === "bp_model_solar.xlsx" ? "solar_model" : r.filename === "bp_model_generic.xlsx" ? "generic_model" : "results"}.xlsx`);
     } finally {
       setBusy(null);
     }
@@ -178,8 +178,8 @@ function WorkspacePage() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <Step n={1} title="Input template">
-          <p className="text-sm text-muted-foreground">Inputs only (yellow cells). Fill it in Excel, then import it.</p>
+        <Step n={1} title={workspace.sector === "solar" ? "Solar model workbook" : "Input template"}>
+          <p className="text-sm text-muted-foreground">{workspace.sector === "solar" ? "Download the workbook, edit only the highlighted input cells, then import it. The v3 solar workbook includes the full model and formulas; older inputs are supported." : "Fill the highlighted input cells in Excel, then import the workbook."}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={!!busy} onClick={() => template(false)}><Download className="mr-1 h-4 w-4" />Blank</Button>
             <Button variant="outline" size="sm" disabled={!!busy} onClick={() => template(true)}><Download className="mr-1 h-4 w-4" />Fictional example</Button>
@@ -200,10 +200,10 @@ function WorkspacePage() {
           )}
         </Step>
         <Step n={3} title="Calculate">
-          <p className="text-sm text-muted-foreground">The Python engine builds the statements from the latest inputs.</p>
+          <p className="text-sm text-muted-foreground">The Python engine calculates the statements from the latest imported input version. New v3 models support formula workbooks; legacy solar exports contain calculated values.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" disabled={!latestInput || !!busy} onClick={calculate}><Play className="mr-1 h-4 w-4" />{busy === "run" ? "Calculating…" : "Run"}</Button>
-            <Button variant="outline" size="sm" disabled={!lastValid || !!busy} onClick={exportXlsx}><Download className="mr-1 h-4 w-4" />Export results</Button>
+            <Button variant="outline" size="sm" disabled={!lastValid || !!busy} onClick={exportXlsx}><Download className="mr-1 h-4 w-4" />Export Excel</Button>
           </div>
           {latestRun?.status === "error" && <p className="mt-3 text-xs text-destructive">{latestRun.error}</p>}
           {stale && <p className="mt-3 text-xs">Results below use an older input version — run again.</p>}

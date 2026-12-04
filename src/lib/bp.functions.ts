@@ -23,6 +23,13 @@ function toBase64(buf: ArrayBuffer): string {
   return btoa(bin);
 }
 
+// Accept only simple workbook filenames returned by the trusted engine.
+function workbookFilename(res: Response): string | undefined {
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const match = /filename="?([A-Za-z0-9_-]+\.xlsx)"?(?:;|$)/i.exec(disposition);
+  return match?.[1];
+}
+
 async function engineError(res: Response): Promise<string> {
   const text = await res.text();
   try {
@@ -43,7 +50,7 @@ async function engineError(res: Response): Promise<string> {
 
 const NOT_CONNECTED = "Financial engine is not connected yet (missing URL or API key).";
 
-/** Download an inputs-only Excel template (blank or with fictional example values). */
+/** Download the engine workbook (blank or fictional example). */
 export const bpDownloadTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ sector: bpSectorSchema, example: z.boolean() }).parse(d))
@@ -55,7 +62,7 @@ export const bpDownloadTemplate = createServerFn({ method: "POST" })
         headers: { "X-API-Key": eng.key },
       });
       if (!res.ok) return { ok: false as const, error: await engineError(res) };
-      return { ok: true as const, base64: toBase64(await res.arrayBuffer()) };
+      return { ok: true as const, base64: toBase64(await res.arrayBuffer()), filename: workbookFilename(res) };
     } catch {
       return { ok: false as const, error: "Could not reach the financial engine." };
     }
@@ -188,7 +195,7 @@ export const bpRun = createServerFn({ method: "POST" })
     }
   });
 
-/** Results workbook (values) for a valid run, recalculated by the engine from the run's own inputs. */
+/** Export the workbook for a valid run using its own input version. Legacy solar exports are values-only. */
 export const bpExportResults = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ runId: z.string().uuid() }).parse(d))
@@ -219,7 +226,7 @@ export const bpExportResults = createServerFn({ method: "POST" })
         action: "bp_export",
         details: { workspace_id: run.workspace_id, run_id: run.id },
       });
-      return { ok: true as const, base64: toBase64(await res.arrayBuffer()) };
+      return { ok: true as const, base64: toBase64(await res.arrayBuffer()), filename: workbookFilename(res) };
     } catch {
       return { ok: false as const, error: "Could not reach the financial engine." };
     }
