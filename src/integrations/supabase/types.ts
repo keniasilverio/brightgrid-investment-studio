@@ -50,6 +50,137 @@ export type Database = {
           },
         ]
       }
+      bp_input_versions: {
+        Row: {
+          created_at: string
+          filename: string
+          id: string
+          inputs: NonNullable<Json>
+          owner_id: string
+          source: string
+          version: number
+          warnings: NonNullable<Json>
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          filename?: string
+          id?: string
+          inputs: NonNullable<Json>
+          owner_id?: string
+          source?: string
+          version: number
+          warnings?: NonNullable<Json>
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          filename?: string
+          id?: string
+          inputs?: NonNullable<Json>
+          owner_id?: string
+          source?: string
+          version?: number
+          warnings?: NonNullable<Json>
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bp_input_versions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "bp_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bp_runs: {
+        Row: {
+          created_at: string
+          engine_version: string | null
+          error: string | null
+          id: string
+          input_version_id: string
+          owner_id: string
+          results: Json | null
+          status: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          engine_version?: string | null
+          error?: string | null
+          id?: string
+          input_version_id: string
+          owner_id?: string
+          results?: Json | null
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          engine_version?: string | null
+          error?: string | null
+          id?: string
+          input_version_id?: string
+          owner_id?: string
+          results?: Json | null
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bp_runs_input_version_id_fkey"
+            columns: ["input_version_id"]
+            isOneToOne: false
+            referencedRelation: "bp_input_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bp_runs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "bp_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bp_workspaces: {
+        Row: {
+          client_label: string
+          created_at: string
+          id: string
+          name: string
+          notes: string
+          owner_id: string
+          sector: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_label?: string
+          created_at?: string
+          id?: string
+          name: string
+          notes?: string
+          owner_id?: string
+          sector: string
+          updated_at?: string
+        }
+        Update: {
+          client_label?: string
+          created_at?: string
+          id?: string
+          name?: string
+          notes?: string
+          owner_id?: string
+          sector?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           content: string

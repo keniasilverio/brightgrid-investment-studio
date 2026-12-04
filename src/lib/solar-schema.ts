@@ -174,34 +174,34 @@ export function parseEngineResponse(raw: unknown):
   // Adapt field names only; all financial values originate in Python.
   if (raw && typeof raw === "object" && !Array.isArray(raw) && "rows" in raw) {
     const p = raw as Record<string, unknown>;
-    const rows = Array.isArray(p.rows) ? p.rows : [];
+    const rows = Array.isArray(p["rows"]) ? p["rows"] : [];
     const normalized = {
-      engine_version: typeof p.model === "string" ? p.model : "python-solar-phase-1",
+      engine_version: typeof p["model"] === "string" ? p["model"] : "python-solar-phase-1",
       kpis: {
-        project_irr: p.project_irr,
-        npv: p.npv_eur,
-        total_capex: p.initial_capex_eur,
-        lcoe_eur_mwh: p.lcoe_eur_mwh ?? null,
-        payback_years: p.payback_years ?? null,
-        equity_irr: p.equity_irr ?? null,
-        discounted_payback_years: p.discounted_payback_years ?? null,
+        project_irr: p["project_irr"],
+        npv: p["npv_eur"],
+        total_capex: p["initial_capex_eur"],
+        lcoe_eur_mwh: p["lcoe_eur_mwh"] ?? null,
+        payback_years: p["payback_years"] ?? null,
+        equity_irr: p["equity_irr"] ?? null,
+        discounted_payback_years: p["discounted_payback_years"] ?? null,
       },
       annual: rows.map((r) => {
         const x = r as Record<string, unknown>;
         return {
-          year: x.year,
-          production_mwh: x.production_mwh,
-          revenue: x.revenue_eur,
-          opex: x.opex_eur,
-          ebitda: x.cashflow_eur,
+          year: x["year"],
+          production_mwh: x["production_mwh"],
+          revenue: x["revenue_eur"],
+          opex: x["opex_eur"],
+          ebitda: x["cashflow_eur"],
           tax: 0,
-          free_cash_flow: x.cashflow_eur,
+          free_cash_flow: x["cashflow_eur"],
         };
       }),
       warnings: [
         "Phase 1: unlevered, pre-tax, fixed-price valuation. Tax is not modeled; the tax column shows zero for this simplified model.",
         "EEG negative-price rules, COD, PPA term, inflation, price escalation are not modeled by the current Python engine. Debt uses a simplified fixed-rate annuity schedule without taxes, fees or DSRA.",
-        ...((Array.isArray(p.limitations) ? p.limitations : []).filter((v): v is string => typeof v === "string")),
+        ...((Array.isArray(p["limitations"]) ? p["limitations"] : []).filter((v): v is string => typeof v === "string")),
       ],
     };
     const adapted = valuationResponseSchema.safeParse(normalized);

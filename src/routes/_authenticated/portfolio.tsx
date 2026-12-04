@@ -61,7 +61,7 @@ function CompanyWorkspace() {
         setRole(null); setGroups([]); setTasks([]); setCompanyId(""); setGroupId("");
         return;
       }
-      const selectedId = authorized.some(c => c.id === companyId) ? companyId : authorized[0].id;
+      const selectedId = authorized.some(c => c.id === companyId) ? companyId : authorized[0]!.id;
       setCompanyId(selectedId);
       const [memberships, groupResult, taskResult] = await Promise.all([
         workspaceDb.from("company_memberships").select("*").eq("company_id", selectedId),
@@ -97,7 +97,7 @@ function CompanyWorkspace() {
       .insert({ company_id: company.id, name: newGroup.trim(), group_type: groupType })
       .select("*").single();
     setSaving("");
-    if (insertError) return toast.error(insertError.message);
+    if (insertError) { toast.error(insertError.message); return; }
     setGroups(old => [...old, data]);
     setGroupId(data.id); setNewGroup("");
     toast.success("Group saved securely.");
@@ -111,7 +111,7 @@ function CompanyWorkspace() {
         owner_label: newOwner.trim() || "Unassigned", sort_order: groupTasks.length })
       .select("*").single();
     setSaving("");
-    if (insertError) return toast.error(insertError.message);
+    if (insertError) { toast.error(insertError.message); return; }
     setTasks(old => [...old, data]); setNewTask(""); setNewOwner("");
     toast.success("Task saved securely.");
   }
@@ -137,7 +137,7 @@ function CompanyWorkspace() {
 
   async function importWorkspace(file?: File) {
     if (!file || !company || !canEdit) return;
-    if (file.size > 2_000_000) return toast.error("Maximum import file size is 2 MB.");
+    if (file.size > 2_000_000) { toast.error("Maximum import file size is 2 MB."); return; }
     setImporting(true);
     try {
       const payload: ImportedWorkspace = JSON.parse(await file.text());

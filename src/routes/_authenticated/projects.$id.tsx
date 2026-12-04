@@ -222,7 +222,7 @@ function ProjectPage() {
                 <tbody>
                   {g.fields.map((f) => (
                     <tr key={f.key} className="border-b last:border-0">
-                      <td className="px-4 py-2 align-top"><span className="font-medium">{f.label}</span>{fieldHelp[f.key] && <><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fieldHelp[f.key].meaning}</p><p className="mt-1 text-xs leading-relaxed"><span className="font-medium">Calculation impact:</span> {fieldHelp[f.key].effect}</p>{!fieldHelp[f.key].supported && <span className="mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">Not yet calculated</span>}</>}{issues[f.key] && <div className="text-xs text-destructive">{issues[f.key]}</div>}</td>
+                      <td className="px-4 py-2 align-top"><span className="font-medium">{f.label}</span>{fieldHelp[f.key] && <><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fieldHelp[f.key]?.meaning}</p><p className="mt-1 text-xs leading-relaxed"><span className="font-medium">Calculation impact:</span> {fieldHelp[f.key]?.effect}</p>{!fieldHelp[f.key]?.supported && <span className="mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">Not yet calculated</span>}</>}{issues[f.key] && <div className="text-xs text-destructive">{issues[f.key]}</div>}</td>
                       <td className="w-20 text-xs text-muted-foreground">{f.unit}</td>
                       <td className="w-56 px-3 py-1.5">
                         {f.kind === "bool" ? (
